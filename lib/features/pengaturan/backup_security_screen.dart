@@ -328,7 +328,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
           controller: ctrl,
           decoration: const InputDecoration(
             labelText: 'owner/repo',
-            hintText: 'Contoh: kumadayo/anduk',
+            hintText: 'Contoh: inikumadayo/Anduk',
           ),
         ),
         actions: [

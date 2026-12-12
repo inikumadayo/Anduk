@@ -219,7 +219,7 @@ class PreferencesService {
   String loadGithubRepo() {
     final raw = _prefs.getString(_kGithubRepo)?.trim();
     if (raw == null || raw.isEmpty || !raw.contains('/')) {
-      return 'kumadayo/anduk';
+      return 'inikumadayo/Anduk';
     }
     return raw;
   }
