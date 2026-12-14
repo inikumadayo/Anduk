@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/dukcapil_constants.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import 'cozy_sheet_shell.dart';
 import 'single_line_badge.dart';
 
 /// Bottom sheet untuk memilih / menetapkan Tag pada Warga atau Kartu Keluarga,
@@ -68,26 +69,14 @@ class _TagAssignSheetState extends ConsumerState<TagAssignSheet> {
     final c = context.cozy;
     final tagsAsync = ref.watch(allTagsProvider(widget.scope));
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          8,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 6),
-            Text(
-              'Ketuk tag untuk menandai atau buat tag baru di bawah.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            tagsAsync.when(
+    return CozySheetBody(
+      title: widget.title,
+      subtitle: 'Ketuk tag untuk menandai atau buat tag baru.',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          tagsAsync.when(
               data: (tags) {
                 if (tags.isEmpty) {
                   return Padding(
@@ -186,18 +175,17 @@ class _TagAssignSheetState extends ConsumerState<TagAssignSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _saving
-                  ? null
-                  : () async {
-                      setState(() => _saving = true);
-                      await widget.onSave(_selectedIds.toList());
-                      if (context.mounted) Navigator.of(context).pop();
-                    },
-              child: Text(_saving ? 'Menyimpan...' : 'Simpan Tag'),
-            ),
-          ],
-        ),
+          FilledButton(
+            onPressed: _saving
+                ? null
+                : () async {
+                    setState(() => _saving = true);
+                    await widget.onSave(_selectedIds.toList());
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+            child: Text(_saving ? 'Menyimpan...' : 'Simpan Tag'),
+          ),
+        ],
       ),
     );
   }

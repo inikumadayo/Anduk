@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 import 'warga_list_providers.dart';
 
@@ -128,33 +129,21 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
       builder: (context, scrollCtrl) {
         return Column(
           children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
-              child: Row(
+            const CozyDragHandle(),
+            CozySheetHeader(
+              title: 'Filter & Urutkan',
+              subtitle: 'Saring daftar warga secara instan',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Filter & Urutkan',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        Text(
-                          'Kombinasi kriteria bekerja instan secara offline',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
+                  CozyIconButton(
+                    icon: Icons.bookmark_add_outlined,
+                    tooltip: 'Simpan Preset Filter',
                     onPressed: _draft.hasAdvancedFilters
                         ? _saveCurrentAsPreset
                         : null,
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                    tooltip: 'Simpan Preset Filter',
                   ),
+                  const SizedBox(width: 6),
                   TextButton(
                     onPressed: () {
                       setState(() {
@@ -162,6 +151,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                         _syncAgeControllersFromDraft();
                       });
                     },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 40),
+                    ),
                     child: const Text('Reset'),
                   ),
                 ],
@@ -176,7 +169,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
                 children: [
                   // 1. PRESET PINTAR & TERSIMPAN
-                  const CozySectionHeader(title: 'PRESET PINTAR'),
+                  const CozySectionHeader(
+                    title: 'PRESET PINTAR',
+                    horizontalIndent: 0,
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -236,7 +232,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                   const SizedBox(height: 22),
 
                   // 2. URUTKAN
-                  const CozySectionHeader(title: 'URUTKAN'),
+                  const CozySectionHeader(
+                    title: 'URUTKAN',
+                    horizontalIndent: 0,
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -259,7 +258,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                   const SizedBox(height: 22),
 
                   // 3. KLASIFIKASI & HUNIAN
-                  const CozySectionHeader(title: 'JENIS HUNIAN'),
+                  const CozySectionHeader(
+                    title: 'JENIS HUNIAN',
+                    horizontalIndent: 0,
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -291,7 +293,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                   if (options.rwOptions.isNotEmpty ||
                       options.rtOptions.isNotEmpty) ...[
                     const SizedBox(height: 22),
-                    const CozySectionHeader(title: 'WILAYAH RT / RW'),
+                    const CozySectionHeader(
+                      title: 'WILAYAH RT / RW',
+                      horizontalIndent: 0,
+                    ),
                     if (options.rwOptions.isNotEmpty) ...[
                       Wrap(
                         spacing: 8,
@@ -335,7 +340,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                   const SizedBox(height: 22),
 
                   // 5. JENIS KELAMIN & USIA
-                  const CozySectionHeader(title: 'JENIS KELAMIN & USIA'),
+                  const CozySectionHeader(
+                    title: 'JENIS KELAMIN & USIA',
+                    horizontalIndent: 0,
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -469,7 +477,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                           Row(
                             children: [
                               const Expanded(
-                                child: CozySectionHeader(title: 'TAG KUSTOM'),
+                                child: CozySectionHeader(
+                                  title: 'TAG KUSTOM',
+                                  horizontalIndent: 0,
+                                ),
                               ),
                               if (_draft.tagIds.length > 1)
                                 CozySegmentedPill<TagMatchMode>(
@@ -528,7 +539,10 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                   const SizedBox(height: 22),
 
                   // 7. DEMOGRAFI & SOSIAL (Expandable agar tidak padat)
-                  const CozySectionHeader(title: 'DEMOGRAFI & SOSIAL'),
+                  const CozySectionHeader(
+                    title: 'DEMOGRAFI & SOSIAL',
+                    horizontalIndent: 0,
+                  ),
                   CozyGroupedCard(
                     children: [
                       _FilterExpansionSection(

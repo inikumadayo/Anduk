@@ -19,6 +19,7 @@ import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 
 final _templatesStreamProvider =
@@ -171,15 +172,16 @@ class _SuratCenterScreenState extends ConsumerState<SuratCenterScreen> {
         title: const Text('Surat & Register'),
         actions: [
           if (_tab == 0)
-            IconButton(
+            CozyIconButton(
               onPressed: _uploadTemplate,
-              icon: const Icon(Icons.upload_file_outlined),
+              icon: Icons.upload_file_outlined,
               tooltip: 'Unggah Template .docx',
+              accent: true,
             )
           else
-            IconButton(
+            CozyIconButton(
               onPressed: () => context.push('/report?type=registerSurat'),
-              icon: const Icon(Icons.print_outlined),
+              icon: Icons.print_outlined,
               tooltip: 'Cetak Register Surat',
             ),
         ],
@@ -562,28 +564,20 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
   Widget build(BuildContext context) {
     final templatesAsync = ref.watch(_templatesStreamProvider);
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          10,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Buat Surat · ${widget.detail.warga.nama}',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 14),
-              if (_loading)
-                const Center(child: CircularProgressIndicator(strokeWidth: 2))
-              else
-                templatesAsync.when(
+    return CozySheetBody(
+      title: 'Buat Surat',
+      subtitle: widget.detail.warga.nama,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else
+            templatesAsync.when(
                   loading: () => const Center(
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
@@ -622,6 +616,7 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
                       children: [
                         DropdownButtonFormField<int>(
                           initialValue: _selectedTpl?.id ?? templates.first.id,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Template Surat (.docx)',
                           ),
@@ -629,7 +624,10 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
                               .map(
                                 (t) => DropdownMenuItem(
                                   value: t.id,
-                                  child: Text(t.namaTemplate),
+                                  child: Text(
+                                    t.namaTemplate,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               )
                               .toList(),
@@ -680,9 +678,7 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
                     );
                   },
                 ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }

@@ -13,6 +13,7 @@ import '../../core/utils/age_calculator.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 import '../../shared/widgets/tag_manager_sheet.dart';
 
@@ -46,42 +47,33 @@ class KkDetailScreen extends ConsumerWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              8,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Edit Alamat Kartu Keluarga',
-                    style: Theme.of(ctx).textTheme.titleLarge,
+        builder: (ctx, setState) => CozySheetBody(
+          title: 'Edit Alamat KK',
+          subtitle: 'Perubahan berlaku untuk seluruh anggota KK ini',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: jenisKk,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Jenis KK'),
+                items: const [
+                  DropdownMenuItem(
+                    value: JenisKk.tetap,
+                    child: Text('KK Tetap'),
                   ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    initialValue: jenisKk,
-                    decoration: const InputDecoration(labelText: 'Jenis KK'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: JenisKk.tetap,
-                        child: Text('KK Tetap'),
-                      ),
-                      DropdownMenuItem(
-                        value: JenisKk.pendatang,
-                        child: Text('KK Pendatang / Kontrak'),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => jenisKk = v);
-                    },
+                  DropdownMenuItem(
+                    value: JenisKk.pendatang,
+                    child: Text('KK Pendatang / Kontrak'),
                   ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => jenisKk = v);
+                },
+              ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: alamatCtrl,
@@ -168,14 +160,12 @@ class KkDetailScreen extends ConsumerWidget {
                       labelText: 'Catatan (Opsional)',
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: const Text('Simpan Alamat KK'),
-                  ),
-                ],
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Simpan Alamat KK'),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -283,30 +273,17 @@ class KkDetailScreen extends ConsumerWidget {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              8,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Pindah Keluar 1 KK',
-                  style: Theme.of(ctx).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Seluruh ${detail.anggotaAktif.length} anggota aktif pada KK ini akan dicatat pindah keluar sekaligus.',
-                  style: Theme.of(ctx).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 14),
-                InkWell(
+        builder: (ctx, setState) => CozySheetBody(
+          title: 'Pindah Keluar 1 KK',
+          subtitle:
+              'Seluruh ${detail.anggotaAktif.length} anggota aktif dicatat pindah sekaligus',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
                   onTap: () async {
                     final d = await showDatePicker(
                       context: ctx,
@@ -342,16 +319,15 @@ class KkDetailScreen extends ConsumerWidget {
                     labelText: 'Keterangan (Opsional)',
                   ),
                 ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.cozy.danger,
-                  ),
-                  child: const Text('Catat Pindah 1 KK'),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: context.cozy.danger,
                 ),
-              ],
-            ),
+                child: const Text('Catat Pindah 1 KK'),
+              ),
+            ],
           ),
         ),
       ),
@@ -394,31 +370,16 @@ class KkDetailScreen extends ConsumerWidget {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              8,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Pecah Kartu Keluarga',
-                    style: Theme.of(ctx).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Pilih anggota yang pindah ke KK baru beserta Kepala Keluarga barunya.',
-                    style: Theme.of(ctx).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
+        builder: (ctx, setState) => CozySheetBody(
+          title: 'Pecah Kartu Keluarga',
+          subtitle: 'Pilih anggota yang pindah ke KK baru & Kepala Keluarganya',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
                     controller: noKkBaruCtrl,
                     keyboardType: TextInputType.number,
                     inputFormatters: [
@@ -469,6 +430,7 @@ class KkDetailScreen extends ConsumerWidget {
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
                       initialValue: newHeadId,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Kepala Keluarga di KK Baru',
                       ),
@@ -477,7 +439,10 @@ class KkDetailScreen extends ConsumerWidget {
                           .map(
                             (m) => DropdownMenuItem(
                               value: m.id,
-                              child: Text(m.nama),
+                              child: Text(
+                                m.nama,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(),
@@ -499,9 +464,7 @@ class KkDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
 
     if (ok == true && newHeadId != null) {
       final newNoKk = DataNormalizer.cleanDigits16(noKkBaruCtrl.text);
@@ -839,6 +802,7 @@ class KkDetailScreen extends ConsumerWidget {
                     showModalBottomSheet<void>(
                       context: context,
                       isScrollControlled: true,
+                      useSafeArea: true,
                       builder: (_) => TagAssignSheet(
                         scope: TagScope.kk,
                         title: 'Kelola Tag Kartu Keluarga',

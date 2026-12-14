@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 import 'warga_filter_sheet.dart';
 import 'warga_list_providers.dart';
@@ -113,16 +114,13 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                             ],
                           ),
                         ),
-                        IconButton(
+                        CozyIconButton(
+                          icon: Icons.print_outlined,
+                          tooltip: 'Cetak PDF / Export Excel',
                           onPressed: () =>
                               context.push('/report?type=daftarWarga'),
-                          icon: Icon(
-                            Icons.print_outlined,
-                            color: c.textSecondary,
-                          ),
-                          tooltip: 'Cetak PDF / Export Excel',
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 8),
                         FilledButton.icon(
                           onPressed: () => context.push('/warga/add'),
                           icon: const Icon(Icons.add_rounded, size: 18),
@@ -134,9 +132,13 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
-                              vertical: 10,
+                              vertical: 0,
                             ),
-                            minimumSize: Size.zero,
+                            minimumSize: const Size(0, 40),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ],
@@ -147,35 +149,43 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: TextField(
-                            controller: _searchCtrl,
-                            onChanged: _onSearchChanged,
-                            textInputAction: TextInputAction.search,
-                            decoration: InputDecoration(
-                              hintText: 'Cari nama, NIK, No. KK, alamat...',
-                              prefixIcon: Icon(
-                                Icons.search_rounded,
-                                size: 20,
-                                color: c.textSecondary,
+                          child: SizedBox(
+                            height: 50,
+                            child: TextField(
+                              controller: _searchCtrl,
+                              onChanged: _onSearchChanged,
+                              textInputAction: TextInputAction.search,
+                              decoration: InputDecoration(
+                                hintText: 'Cari nama, NIK, No. KK, alamat...',
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 13,
+                                ),
+                                prefixIcon: Icon(
+                                  Icons.search_rounded,
+                                  size: 20,
+                                  color: c.textSecondary,
+                                ),
+                                suffixIcon: _searchCtrl.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: const Icon(
+                                          Icons.close_rounded,
+                                          size: 18,
+                                        ),
+                                        onPressed: () {
+                                          _searchCtrl.clear();
+                                          _debounce?.cancel();
+                                          ref
+                                              .read(
+                                                wargaFilterSpecProvider
+                                                    .notifier,
+                                              )
+                                              .clearSearch();
+                                          setState(() {});
+                                        },
+                                      )
+                                    : null,
                               ),
-                              suffixIcon: _searchCtrl.text.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(
-                                        Icons.close_rounded,
-                                        size: 18,
-                                      ),
-                                      onPressed: () {
-                                        _searchCtrl.clear();
-                                        _debounce?.cancel();
-                                        ref
-                                            .read(
-                                              wargaFilterSpecProvider.notifier,
-                                            )
-                                            .clearSearch();
-                                        setState(() {});
-                                      },
-                                    )
-                                  : null,
                             ),
                           ),
                         ),
@@ -397,7 +407,7 @@ class _FilterTriggerButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          height: 48,
+          height: 50,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -508,7 +518,7 @@ class _WargaListRow extends StatelessWidget {
                             ],
                           ],
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 4),
                         Text(
                           subtitleParts.join(' · '),
                           maxLines: 1,

@@ -323,27 +323,43 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
             children: [
               DropdownButtonFormField<ReportType>(
                 initialValue: _type,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Pilih Laporan'),
                 items: const [
                   DropdownMenuItem(
                     value: ReportType.daftarWarga,
-                    child: Text('Daftar Warga / Buku Induk (Filter Aktif)'),
+                    child: Text(
+                      'Daftar Warga / Buku Induk (Filter Aktif)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ReportType.rekapStatistik,
-                    child: Text('Rekapitulasi Statistik Demografi (Agregat)'),
+                    child: Text(
+                      'Rekapitulasi Statistik Demografi (Agregat)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ReportType.rekapKk,
-                    child: Text('Rekapitulasi Kartu Keluarga (Per KK)'),
+                    child: Text(
+                      'Rekapitulasi Kartu Keluarga (Per KK)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ReportType.bukuMutasi,
-                    child: Text('Buku Mutasi Penduduk (Tahun Ini)'),
+                    child: Text(
+                      'Buku Mutasi Penduduk (Tahun Ini)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   DropdownMenuItem(
                     value: ReportType.registerSurat,
-                    child: Text('Buku Register Surat Keluar'),
+                    child: Text(
+                      'Buku Register Surat Keluar',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
                 onChanged: (v) {

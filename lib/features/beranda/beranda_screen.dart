@@ -9,6 +9,7 @@ import '../../core/services/preferences_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 import '../warga/warga_list_providers.dart';
 
@@ -54,14 +55,11 @@ class BerandaScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                IconButton.filledTonal(
+                CozyIconButton(
                   onPressed: () => context.push('/warga/add'),
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                  icon: Icons.person_add_alt_1_rounded,
                   tooltip: 'Tambah Warga',
-                  style: IconButton.styleFrom(
-                    backgroundColor: c.accentSoft,
-                    foregroundColor: c.accent,
-                  ),
+                  accent: true,
                 ),
               ],
             ),

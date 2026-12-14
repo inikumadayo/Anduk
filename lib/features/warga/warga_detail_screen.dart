@@ -15,6 +15,7 @@ import '../../core/utils/age_calculator.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 import '../../shared/widgets/tag_manager_sheet.dart';
 import '../surat/surat_center_screen.dart';
@@ -114,6 +115,7 @@ class WargaDetailScreen extends ConsumerWidget {
     final result = await showModalBottomSheet<MutasiResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => _MutasiActionSheet(warga: warga),
     );
 
@@ -244,11 +246,12 @@ class WargaDetailScreen extends ConsumerWidget {
           appBar: AppBar(
             title: const Text('Profil Warga'),
             actions: [
-              IconButton(
+              CozyIconButton(
                 onPressed: () => context.push('/warga/${w.id}/edit'),
-                icon: const Icon(Icons.edit_outlined),
+                icon: Icons.edit_outlined,
                 tooltip: 'Edit',
               ),
+              const SizedBox(width: 4),
               PopupMenuButton<String>(
                 onSelected: (value) {
                   if (value == 'delete') _confirmDelete(context, ref, w);
@@ -359,6 +362,10 @@ class WargaDetailScreen extends ConsumerWidget {
                             maxLines: 1,
                             softWrap: false,
                           ),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 46),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -368,6 +375,7 @@ class WargaDetailScreen extends ConsumerWidget {
                             showModalBottomSheet<void>(
                               context: context,
                               isScrollControlled: true,
+                              useSafeArea: true,
                               builder: (_) => BuatSuratSheet(detail: detail),
                             );
                           },
@@ -380,14 +388,20 @@ class WargaDetailScreen extends ConsumerWidget {
                             maxLines: 1,
                             softWrap: false,
                           ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 46),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
                         ),
                       ),
                       if (hasPhone) ...[
                         const SizedBox(width: 8),
-                        IconButton.outlined(
+                        CozyIconButton(
                           onPressed: () => _openWhatsApp(context, w.noTelepon),
-                          icon: const Icon(Icons.chat_outlined, size: 19),
+                          icon: Icons.chat_outlined,
                           tooltip: 'WhatsApp',
+                          accent: true,
+                          size: 46,
                         ),
                       ],
                     ],
@@ -492,6 +506,7 @@ class WargaDetailScreen extends ConsumerWidget {
                     showModalBottomSheet<void>(
                       context: context,
                       isScrollControlled: true,
+                      useSafeArea: true,
                       builder: (_) => TagAssignSheet(
                         scope: TagScope.warga,
                         title: 'Kelola Tag Warga',
@@ -788,53 +803,58 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
     final needsAlamat = _selectedJenis == JenisMutasi.merantau ||
         _selectedJenis == JenisMutasi.pindahKeluar;
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          8,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 20,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Catat Mutasi · ${widget.warga.nama}',
-                style: Theme.of(context).textTheme.titleLarge,
+    return CozySheetBody(
+      title: 'Catat Mutasi',
+      subtitle: widget.warga.nama,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _selectedJenis,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Jenis Mutasi'),
+            items: const [
+              DropdownMenuItem(
+                value: JenisMutasi.merantau,
+                child: Text(
+                  'Merantau (KTP Tetap, Non-Domisili)',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedJenis,
-                decoration: const InputDecoration(labelText: 'Jenis Mutasi'),
-                items: const [
-                  DropdownMenuItem(
-                    value: JenisMutasi.merantau,
-                    child: Text('Merantau (KTP Tetap, Non-Domisili)'),
-                  ),
-                  DropdownMenuItem(
-                    value: JenisMutasi.kembaliDomisili,
-                    child: Text('Kembali Tinggal di Sini (Domisili)'),
-                  ),
-                  DropdownMenuItem(
-                    value: JenisMutasi.alihKtp,
-                    child: Text('Alih KTP Menjadi Warga Tetap'),
-                  ),
-                  DropdownMenuItem(
-                    value: JenisMutasi.pindahKeluar,
-                    child: Text('Pindah Keluar Permanen'),
-                  ),
-                  DropdownMenuItem(
-                    value: JenisMutasi.meninggal,
-                    child: Text('Meninggal Dunia'),
-                  ),
-                ],
-                onChanged: (v) {
-                  if (v != null) setState(() => _selectedJenis = v);
-                },
+              DropdownMenuItem(
+                value: JenisMutasi.kembaliDomisili,
+                child: Text(
+                  'Kembali Tinggal di Sini (Domisili)',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+              DropdownMenuItem(
+                value: JenisMutasi.alihKtp,
+                child: Text(
+                  'Alih KTP Menjadi Warga Tetap',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: JenisMutasi.pindahKeluar,
+                child: Text(
+                  'Pindah Keluar Permanen',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: JenisMutasi.meninggal,
+                child: Text(
+                  'Meninggal Dunia',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _selectedJenis = v);
+            },
+          ),
               const SizedBox(height: 12),
               InkWell(
                 onTap: () async {
@@ -929,14 +949,12 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
                   hintText: 'Catatan tambahan untuk Buku Mutasi',
                 ),
               ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _saving ? null : _submit,
-                child: Text(_saving ? 'Menyimpan...' : 'Simpan Mutasi'),
-              ),
-            ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _saving ? null : _submit,
+            child: Text(_saving ? 'Menyimpan...' : 'Simpan Mutasi'),
           ),
-        ),
+        ],
       ),
     );
   }

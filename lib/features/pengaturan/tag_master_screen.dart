@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 
 /// Halaman Kelola Master Tag untuk Warga & Kartu Keluarga.
@@ -153,10 +154,11 @@ class _TagMasterScreenState extends ConsumerState<TagMasterScreen> {
       appBar: AppBar(
         title: const Text('Master Tag'),
         actions: [
-          IconButton(
+          CozyIconButton(
             onPressed: () => _openEditor(),
-            icon: const Icon(Icons.add_rounded),
+            icon: Icons.add_rounded,
             tooltip: 'Buat Tag',
+            accent: true,
           ),
         ],
       ),

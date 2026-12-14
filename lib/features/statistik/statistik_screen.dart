@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 import '../warga/warga_list_providers.dart';
 
@@ -88,74 +89,70 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
 
     final applied = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Filter Wilayah Statistik',
-                        style: Theme.of(ctx).textTheme.titleLarge,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          pickedRw = null;
-                          pickedRt = null;
-                        });
-                      },
-                      child: const Text('Semua'),
-                    ),
-                  ],
+        builder: (ctx, setState) => CozySheetBody(
+          title: 'Filter Wilayah',
+          subtitle: 'Batasi statistik ke RW atau RT tertentu',
+          trailing: TextButton(
+            onPressed: () {
+              setState(() {
+                pickedRw = null;
+                pickedRt = null;
+              });
+            },
+            child: const Text('Semua'),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (options.rwOptions.isNotEmpty) ...[
+                const CozySectionHeader(
+                  title: 'PILIH RW',
+                  horizontalIndent: 0,
                 ),
-                if (options.rwOptions.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  const CozySectionHeader(title: 'PILIH RW'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: options.rwOptions.map((rw) {
-                      return ChoiceChip(
-                        selected: pickedRw == rw,
-                        showCheckmark: false,
-                        label: Text('RW $rw', maxLines: 1, softWrap: false),
-                        onSelected: (v) =>
-                            setState(() => pickedRw = v ? rw : null),
-                      );
-                    }).toList(),
-                  ),
-                ],
-                if (options.rtOptions.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  const CozySectionHeader(title: 'PILIH RT'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: options.rtOptions.map((rt) {
-                      return ChoiceChip(
-                        selected: pickedRt == rt,
-                        showCheckmark: false,
-                        label: Text('RT $rt', maxLines: 1, softWrap: false),
-                        onSelected: (v) =>
-                            setState(() => pickedRt = v ? rt : null),
-                      );
-                    }).toList(),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('Terapkan Wilayah'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: options.rwOptions.map((rw) {
+                    return ChoiceChip(
+                      selected: pickedRw == rw,
+                      showCheckmark: false,
+                      label: Text('RW $rw', maxLines: 1, softWrap: false),
+                      onSelected: (v) =>
+                          setState(() => pickedRw = v ? rw : null),
+                    );
+                  }).toList(),
                 ),
               ],
-            ),
+              if (options.rtOptions.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                const CozySectionHeader(
+                  title: 'PILIH RT',
+                  horizontalIndent: 0,
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: options.rtOptions.map((rt) {
+                    return ChoiceChip(
+                      selected: pickedRt == rt,
+                      showCheckmark: false,
+                      label: Text('RT $rt', maxLines: 1, softWrap: false),
+                      onSelected: (v) =>
+                          setState(() => pickedRt = v ? rt : null),
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Terapkan Wilayah'),
+              ),
+            ],
           ),
         ),
       ),
@@ -187,9 +184,9 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
       appBar: AppBar(
         title: const Text('Statistik Demografi'),
         actions: [
-          IconButton(
+          CozyIconButton(
             onPressed: () => context.push('/report?type=rekapStatistik'),
-            icon: const Icon(Icons.print_outlined),
+            icon: Icons.print_outlined,
             tooltip: 'Cetak PDF Statistik',
           ),
         ],

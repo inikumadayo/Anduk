@@ -66,16 +66,22 @@ class CozySectionHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.trailing,
+    this.horizontalIndent = 4,
   });
 
   final String title;
   final Widget? trailing;
+  final double horizontalIndent;
 
   @override
   Widget build(BuildContext context) {
     final c = context.cozy;
     return Padding(
-      padding: const EdgeInsets.only(left: 4, right: 4, bottom: 10),
+      padding: EdgeInsets.only(
+        left: horizontalIndent,
+        right: horizontalIndent,
+        bottom: 10,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -162,7 +168,7 @@ class CozyActionTile extends StatelessWidget {
                         ),
                   ),
                   if (subtitle != null && subtitle!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       subtitle!,
                       maxLines: 1,

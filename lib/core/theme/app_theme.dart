@@ -235,16 +235,17 @@ class AppTheme {
             height: 1.2,
           ),
           titleLarge: sansStyle.copyWith(
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
             color: tokens.textPrimary,
-            letterSpacing: -0.3,
+            letterSpacing: -0.4,
+            height: 1.25,
           ),
           titleMedium: sansStyle.copyWith(
-            fontSize: 15,
+            fontSize: 15.5,
             fontWeight: FontWeight.w600,
             color: tokens.textPrimary,
-            height: 1.3,
+            height: 1.25,
           ),
           bodyLarge: sansStyle.copyWith(
             fontSize: 14.5,
@@ -259,16 +260,16 @@ class AppTheme {
             height: 1.45,
           ),
           bodySmall: sansStyle.copyWith(
-            fontSize: 12.5,
+            fontSize: 12,
             fontWeight: FontWeight.w400,
             color: tokens.textMuted,
-            height: 1.4,
+            height: 1.38,
           ),
           labelMedium: sansStyle.copyWith(
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: FontWeight.w700,
             color: tokens.textMuted,
-            letterSpacing: 0.6,
+            letterSpacing: 0.7,
           ),
         );
 
@@ -305,12 +306,57 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        titleSpacing: 20,
+        actionsPadding: const EdgeInsets.only(right: 16),
         titleTextStyle: baseText.titleLarge?.copyWith(
           fontSize: 20,
           fontWeight: FontWeight.w700,
           color: tokens.textPrimary,
-          letterSpacing: -0.3,
+          letterSpacing: -0.4,
         ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: tokens.card,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: tokens.accentSoft,
+        height: 68,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final active = states.contains(WidgetState.selected);
+          return baseText.bodySmall?.copyWith(
+            fontSize: 11.5,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            color: active ? tokens.accent : tokens.textMuted,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final active = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 22,
+            color: active ? tokens.accent : tokens.textMuted,
+          );
+        }),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: tokens.card,
+        selectedColor: tokens.accentSoft,
+        disabledColor: tokens.subtle,
+        surfaceTintColor: Colors.transparent,
+        side: BorderSide(color: tokens.border, width: 1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(100),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        labelStyle: baseText.bodySmall?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: tokens.textPrimary,
+        ),
+        secondaryLabelStyle: baseText.bodySmall?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: tokens.accent,
+        ),
+        checkmarkColor: tokens.accent,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -371,8 +417,9 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: tokens.card,
         surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       dialogTheme: DialogThemeData(

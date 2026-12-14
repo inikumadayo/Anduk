@@ -17,6 +17,7 @@ import '../../core/services/legacy_kdatabase_importer.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
+import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 
 /// Halaman Keamanan App Lock, Backup Terenkripsi `.anduk`, Migrasi K-Database Lama,
@@ -391,75 +392,65 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Pembaruan Tersedia (${release.tagName})',
-                      style: Theme.of(ctx).textTheme.titleLarge,
-                    ),
-                  ),
-                  if (release.formattedSize.isNotEmpty)
-                    SingleLineBadge(
-                      label: release.formattedSize,
-                      tone: BadgeTone.terracotta,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
-                child: SingleChildScrollView(
-                  child: Text(
-                    release.changelog.isEmpty
-                        ? 'Pembaruan performa dan perbaikan bug.'
-                        : release.changelog,
-                    style: Theme.of(ctx).textTheme.bodyMedium,
-                  ),
+      useSafeArea: true,
+      builder: (ctx) => CozySheetBody(
+        title: 'Pembaruan ${release.tagName}',
+        subtitle: release.releaseName,
+        trailing: release.formattedSize.isNotEmpty
+            ? SingleLineBadge(
+                label: release.formattedSize,
+                tone: BadgeTone.terracotta,
+              )
+            : null,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: SingleChildScrollView(
+                child: Text(
+                  release.changelog.isEmpty
+                      ? 'Pembaruan performa dan perbaikan bug.'
+                      : release.changelog,
+                  style: Theme.of(ctx).textTheme.bodyMedium,
                 ),
               ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        await ref
-                            .read(githubUpdateServiceProvider)
-                            .skipVersion(release.version);
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                      },
-                      child: const Text('Lewati Versi Ini'),
-                    ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      await ref
+                          .read(githubUpdateServiceProvider)
+                          .skipVersion(release.version);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    child: const Text('Lewati Versi'),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        final target = release.downloadUrl ?? release.htmlUrl;
-                        if (target.isNotEmpty) {
-                          await launchUrl(
-                            Uri.parse(target),
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                      },
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: const Text('Unduh APK'),
-                    ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      final target = release.downloadUrl ?? release.htmlUrl;
+                      if (target.isNotEmpty) {
+                        await launchUrl(
+                          Uri.parse(target),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('Unduh APK'),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
