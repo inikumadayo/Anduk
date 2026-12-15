@@ -372,6 +372,11 @@ void main() {
             'size': 32000000,
             'browser_download_url': 'https://example.com/universal.apk',
           },
+          {
+            'name': 'SHA256SUMS.txt',
+            'size': 256,
+            'browser_download_url': 'https://example.com/SHA256SUMS.txt',
+          },
         ],
       },
       preferredAbi: 'arm64-v8a',
@@ -380,5 +385,14 @@ void main() {
     expect(release.version, '1.2.0');
     expect(release.assetName, 'anduk-arm64-v8a.apk');
     expect(release.downloadUrl, 'https://example.com/arm64.apk');
+    expect(release.checksumUrl, 'https://example.com/SHA256SUMS.txt');
+
+    const sampleSums =
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  anduk-armeabi-v7a.apk\n'
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  anduk-arm64-v8a.apk\n';
+    expect(
+      GithubUpdateService.parseExpectedSha256(sampleSums, 'anduk-arm64-v8a.apk'),
+      'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    );
   });
 }

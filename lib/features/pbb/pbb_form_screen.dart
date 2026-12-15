@@ -10,6 +10,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../core/utils/nop_formatter.dart';
+import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/single_line_badge.dart';
 
@@ -375,16 +376,11 @@ class _PbbFormScreenState extends ConsumerState<PbbFormScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _jenisTanah,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Jenis Tanah / Lahan',
-                        ),
-                        items: NopFormatter.jenisTanahOptions
-                            .map(
-                              (j) => DropdownMenuItem(value: j, child: Text(j)),
-                            )
+                      CozyDropdownField<String>(
+                        label: 'Jenis Tanah / Lahan',
+                        value: _jenisTanah,
+                        options: NopFormatter.jenisTanahOptions
+                            .map((j) => CozyDropdownOption(value: j, label: j))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setState(() => _jenisTanah = v);
@@ -392,17 +388,14 @@ class _PbbFormScreenState extends ConsumerState<PbbFormScreen> {
                       ),
                       if (_isEdit) ...[
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<PbbStatusObjek>(
-                          initialValue: _statusObjek,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Status Bidang Objek',
-                          ),
-                          items: PbbStatusObjek.values
+                        CozyDropdownField<PbbStatusObjek>(
+                          label: 'Status Bidang Objek',
+                          value: _statusObjek,
+                          options: PbbStatusObjek.values
                               .map(
-                                (s) => DropdownMenuItem(
+                                (s) => CozyDropdownOption(
                                   value: s,
-                                  child: Text(s.label),
+                                  label: s.label,
                                 ),
                               )
                               .toList(),

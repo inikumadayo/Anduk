@@ -13,6 +13,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../core/utils/data_normalizer.dart';
+import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_sheet_shell.dart';
@@ -810,45 +811,34 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DropdownButtonFormField<String>(
-            initialValue: _selectedJenis,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Jenis Mutasi'),
-            items: const [
-              DropdownMenuItem(
+          CozyDropdownField<String>(
+            label: 'Jenis Mutasi',
+            value: _selectedJenis,
+            options: const [
+              CozyDropdownOption(
                 value: JenisMutasi.merantau,
-                child: Text(
-                  'Merantau (KTP Tetap, Non-Domisili)',
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: 'Merantau (Non-Domisili)',
+                subtitle: 'KTP masih setempat, fisik tinggal di luar wilayah',
               ),
-              DropdownMenuItem(
+              CozyDropdownOption(
                 value: JenisMutasi.kembaliDomisili,
-                child: Text(
-                  'Kembali Tinggal di Sini (Domisili)',
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: 'Kembali Tinggal di Sini',
+                subtitle: 'Mengembalikan status ke Domisili aktif',
               ),
-              DropdownMenuItem(
+              CozyDropdownOption(
                 value: JenisMutasi.alihKtp,
-                child: Text(
-                  'Alih KTP Menjadi Warga Tetap',
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: 'Alih KTP Jadi Warga Tetap',
+                subtitle: 'Pendatang yang sudah mengurus KTP/KK setempat',
               ),
-              DropdownMenuItem(
+              CozyDropdownOption(
                 value: JenisMutasi.pindahKeluar,
-                child: Text(
-                  'Pindah Keluar Permanen',
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: 'Pindah Keluar Permanen',
+                subtitle: 'Cabut berkas atau selesai kos/kontrak',
               ),
-              DropdownMenuItem(
+              CozyDropdownOption(
                 value: JenisMutasi.meninggal,
-                child: Text(
-                  'Meninggal Dunia',
-                  overflow: TextOverflow.ellipsis,
-                ),
+                label: 'Meninggal Dunia',
+                subtitle: 'Catat data wafat & pemakaman untuk arsip/surat',
               ),
             ],
             onChanged: (v) {

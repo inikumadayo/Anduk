@@ -16,6 +16,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/docx_template_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
+import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
@@ -89,13 +90,22 @@ class _SuratCenterScreenState extends ConsumerState<SuratCenterScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: kategori,
-                    decoration: const InputDecoration(labelText: 'Kategori'),
-                    items: const [
-                      DropdownMenuItem(value: 'umum', child: Text('Umum / Pengantar')),
-                      DropdownMenuItem(value: 'domisili', child: Text('Domisili')),
-                      DropdownMenuItem(value: 'kematian', child: Text('Kematian')),
+                  CozyDropdownField<String>(
+                    label: 'Kategori',
+                    value: kategori,
+                    options: const [
+                      CozyDropdownOption(
+                        value: 'umum',
+                        label: 'Umum / Pengantar',
+                      ),
+                      CozyDropdownOption(
+                        value: 'domisili',
+                        label: 'Domisili',
+                      ),
+                      CozyDropdownOption(
+                        value: 'kematian',
+                        label: 'Kematian',
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => kategori = v);
@@ -614,20 +624,15 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        DropdownButtonFormField<int>(
-                          initialValue: _selectedTpl?.id ?? templates.first.id,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Template Surat (.docx)',
-                          ),
-                          items: templates
+                        CozyDropdownField<int>(
+                          label: 'Template Surat (.docx)',
+                          value: _selectedTpl?.id ?? templates.first.id,
+                          options: templates
                               .map(
-                                (t) => DropdownMenuItem(
+                                (t) => CozyDropdownOption(
                                   value: t.id,
-                                  child: Text(
-                                    t.namaTemplate,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  label: t.namaTemplate,
+                                  subtitle: 'Kategori: ${t.kategori}',
                                 ),
                               )
                               .toList(),

@@ -9,8 +9,8 @@ import '../../core/services/github_update_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
-import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
+import '../../shared/widgets/update_release_sheet.dart';
 
 /// Halaman Pengaturan — terstruktur rapi, ramah pengguna, bergaya Cozy Editorial.
 class PengaturanScreen extends ConsumerStatefulWidget {
@@ -54,7 +54,10 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
 
       switch (result.status) {
         case UpdateCheckStatus.updateAvailable:
-          await _showUpdateSheet(result.release!);
+          await showUpdateReleaseSheet(
+            context: context,
+            release: result.release!,
+          );
           break;
         case UpdateCheckStatus.upToDate:
           ScaffoldMessenger.of(context).showSnackBar(
@@ -77,74 +80,6 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
     } finally {
       if (mounted) setState(() => _checkingUpdate = false);
     }
-  }
-
-  Future<void> _showUpdateSheet(GithubReleaseInfo release) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => CozySheetBody(
-        title: 'Pembaruan ${release.tagName}',
-        subtitle: release.releaseName,
-        trailing: release.formattedSize.isNotEmpty
-            ? SingleLineBadge(
-                label: release.formattedSize,
-                tone: BadgeTone.terracotta,
-              )
-            : null,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
-              child: SingleChildScrollView(
-                child: Text(
-                  release.changelog.isEmpty
-                      ? 'Pembaruan performa dan perbaikan bug.'
-                      : release.changelog,
-                  style: Theme.of(ctx).textTheme.bodyMedium,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      await ref
-                          .read(githubUpdateServiceProvider)
-                          .skipVersion(release.version);
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    child: const Text('Lewati Versi'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final target = release.downloadUrl ?? release.htmlUrl;
-                      if (target.isNotEmpty) {
-                        await launchUrl(
-                          Uri.parse(target),
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text('Unduh APK'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _openTrakteer() async {

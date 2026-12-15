@@ -11,6 +11,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../core/utils/data_normalizer.dart';
+import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_sheet_shell.dart';
@@ -56,18 +57,19 @@ class KkDetailScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: jenisKk,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Jenis KK'),
-                items: const [
-                  DropdownMenuItem(
+              CozyDropdownField<String>(
+                label: 'Jenis KK',
+                value: jenisKk,
+                options: const [
+                  CozyDropdownOption(
                     value: JenisKk.tetap,
-                    child: Text('KK Tetap'),
+                    label: 'KK Tetap',
+                    subtitle: 'Warga resmi berdomisili setempat',
                   ),
-                  DropdownMenuItem(
+                  CozyDropdownOption(
                     value: JenisKk.pendatang,
-                    child: Text('KK Pendatang / Kontrak'),
+                    label: 'KK Pendatang / Kontrak',
+                    subtitle: 'Keluarga mengontrak / KTP luar daerah',
                   ),
                 ],
                 onChanged: (v) {
@@ -428,21 +430,16 @@ class KkDetailScreen extends ConsumerWidget {
                   }),
                   if (selectedIds.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    DropdownButtonFormField<int>(
-                      initialValue: newHeadId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Kepala Keluarga di KK Baru',
-                      ),
-                      items: detail.anggotaAktif
+                    CozyDropdownField<int>(
+                      label: 'Kepala Keluarga di KK Baru',
+                      value: newHeadId,
+                      options: detail.anggotaAktif
                           .where((m) => selectedIds.contains(m.id))
                           .map(
-                            (m) => DropdownMenuItem(
+                            (m) => CozyDropdownOption(
                               value: m.id,
-                              child: Text(
-                                m.nama,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              label: m.nama,
+                              subtitle: m.hubunganKeluarga,
                             ),
                           )
                           .toList(),

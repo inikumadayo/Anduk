@@ -10,6 +10,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../core/utils/nik_parser.dart';
+import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
 
@@ -608,17 +609,13 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _jenisKelamin,
-                              decoration: const InputDecoration(
-                                labelText: 'Jenis Kelamin *',
-                              ),
-                              items: DukcapilConstants.jenisKelamin
+                            child: CozyDropdownField<String>(
+                              label: 'Jenis Kelamin *',
+                              value: _jenisKelamin,
+                              options: DukcapilConstants.jenisKelamin
                                   .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(e),
-                                    ),
+                                    (e) =>
+                                        CozyDropdownOption(value: e, label: e),
                                   )
                                   .toList(),
                               onChanged: (v) {
@@ -791,19 +788,17 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                           ),
                         ] else ...[
                           const SizedBox(height: 14),
-                          DropdownButtonFormField<String>(
-                            initialValue: _jenisKkBaru,
-                            decoration: const InputDecoration(
-                              labelText: 'Jenis Kartu Keluarga Baru',
-                            ),
-                            items: const [
-                              DropdownMenuItem(
+                          CozyDropdownField<String>(
+                            label: 'Jenis Kartu Keluarga Baru',
+                            value: _jenisKkBaru,
+                            options: const [
+                              CozyDropdownOption(
                                 value: JenisKk.tetap,
-                                child: Text('KK Tetap (Warga Setempat)'),
+                                label: 'KK Tetap (Warga Setempat)',
                               ),
-                              DropdownMenuItem(
+                              CozyDropdownOption(
                                 value: JenisKk.pendatang,
-                                child: Text('KK Pendatang / Kontrak'),
+                                label: 'KK Pendatang / Kontrak',
                               ),
                             ],
                             onChanged: (v) {
@@ -941,19 +936,17 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _statusKtp,
-                              decoration: const InputDecoration(
-                                labelText: 'Status KTP',
-                              ),
-                              items: const [
-                                DropdownMenuItem(
+                            child: CozyDropdownField<String>(
+                              label: 'Status KTP',
+                              value: _statusKtp,
+                              options: const [
+                                CozyDropdownOption(
                                   value: StatusKtp.setempat,
-                                  child: Text('KTP Setempat'),
+                                  label: 'KTP Setempat',
                                 ),
-                                DropdownMenuItem(
+                                CozyDropdownOption(
                                   value: StatusKtp.luar,
-                                  child: Text('KTP Luar'),
+                                  label: 'KTP Luar',
                                 ),
                               ],
                               onChanged: (v) {
@@ -963,19 +956,17 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _statusDomisili,
-                              decoration: const InputDecoration(
-                                labelText: 'Domisili Fisik',
-                              ),
-                              items: const [
-                                DropdownMenuItem(
+                            child: CozyDropdownField<String>(
+                              label: 'Domisili Fisik',
+                              value: _statusDomisili,
+                              options: const [
+                                CozyDropdownOption(
                                   value: StatusDomisili.domisili,
-                                  child: Text('Tinggal di Sini'),
+                                  label: 'Tinggal di Sini',
                                 ),
-                                DropdownMenuItem(
+                                CozyDropdownOption(
                                   value: StatusDomisili.nonDomisili,
-                                  child: Text('Merantau'),
+                                  label: 'Merantau',
                                 ),
                               ],
                               onChanged: (v) {
@@ -988,27 +979,25 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _jenisHunian,
-                        decoration: const InputDecoration(
-                          labelText: 'Jenis Hunian',
-                        ),
-                        items: const [
-                          DropdownMenuItem(
+                      CozyDropdownField<String>(
+                        label: 'Jenis Hunian',
+                        value: _jenisHunian,
+                        options: const [
+                          CozyDropdownOption(
                             value: JenisHunian.tetap,
-                            child: Text('Rumah Tetap / Milik Sendiri'),
+                            label: 'Rumah Tetap / Milik Sendiri',
                           ),
-                          DropdownMenuItem(
+                          CozyDropdownOption(
                             value: JenisHunian.kontrak,
-                            child: Text('Kontrak / Sewa'),
+                            label: 'Kontrak / Sewa',
                           ),
-                          DropdownMenuItem(
+                          CozyDropdownOption(
                             value: JenisHunian.kos,
-                            child: Text('Indekos / Kos'),
+                            label: 'Indekos / Kos',
                           ),
-                          DropdownMenuItem(
+                          CozyDropdownOption(
                             value: JenisHunian.menumpang,
-                            child: Text('Menumpang Keluarga'),
+                            label: 'Menumpang Keluarga',
                           ),
                         ],
                         onChanged: (v) {
@@ -1039,15 +1028,11 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                     padding: const EdgeInsets.all(18),
                     showDividers: false,
                     children: [
-                      DropdownButtonFormField<String>(
-                        initialValue: _hubunganKeluarga,
-                        decoration: const InputDecoration(
-                          labelText: 'Hubungan dalam Keluarga',
-                        ),
-                        items: DukcapilConstants.hubunganKeluarga
-                            .map(
-                              (e) => DropdownMenuItem(value: e, child: Text(e)),
-                            )
+                      CozyDropdownField<String>(
+                        label: 'Hubungan dalam Keluarga',
+                        value: _hubunganKeluarga,
+                        options: DukcapilConstants.hubunganKeluarga
+                            .map((e) => CozyDropdownOption(value: e, label: e))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setState(() => _hubunganKeluarga = v);
@@ -1057,21 +1042,13 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _statusPerkawinan,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Status Kawin',
-                              ),
-                              items: DukcapilConstants.statusPerkawinan
+                            child: CozyDropdownField<String>(
+                              label: 'Status Kawin',
+                              value: _statusPerkawinan,
+                              options: DukcapilConstants.statusPerkawinan
                                   .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(
-                                        e,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
+                                    (e) =>
+                                        CozyDropdownOption(value: e, label: e),
                                   )
                                   .toList(),
                               onChanged: (v) {
@@ -1083,21 +1060,13 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _agama,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Agama',
-                              ),
-                              items: DukcapilConstants.agama
+                            child: CozyDropdownField<String>(
+                              label: 'Agama',
+                              value: _agama,
+                              options: DukcapilConstants.agama
                                   .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(
-                                        e,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
+                                    (e) =>
+                                        CozyDropdownOption(value: e, label: e),
                                   )
                                   .toList(),
                               onChanged: (v) {
@@ -1111,17 +1080,13 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _golonganDarah,
-                              decoration: const InputDecoration(
-                                labelText: 'Gol. Darah',
-                              ),
-                              items: DukcapilConstants.golonganDarah
+                            child: CozyDropdownField<String>(
+                              label: 'Gol. Darah',
+                              value: _golonganDarah,
+                              options: DukcapilConstants.golonganDarah
                                   .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(e),
-                                    ),
+                                    (e) =>
+                                        CozyDropdownOption(value: e, label: e),
                                   )
                                   .toList(),
                               onChanged: (v) {
@@ -1133,17 +1098,13 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _kewarganegaraan,
-                              decoration: const InputDecoration(
-                                labelText: 'Kewarganegaraan',
-                              ),
-                              items: DukcapilConstants.kewarganegaraan
+                            child: CozyDropdownField<String>(
+                              label: 'Kewarganegaraan',
+                              value: _kewarganegaraan,
+                              options: DukcapilConstants.kewarganegaraan
                                   .map(
-                                    (e) => DropdownMenuItem(
-                                      value: e,
-                                      child: Text(e),
-                                    ),
+                                    (e) =>
+                                        CozyDropdownOption(value: e, label: e),
                                   )
                                   .toList(),
                               onChanged: (v) {
@@ -1156,19 +1117,11 @@ class _WargaFormScreenState extends ConsumerState<WargaFormScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _pendidikan,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Pendidikan Terakhir',
-                        ),
-                        items: DukcapilConstants.pendidikan
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e,
-                                child: Text(e, overflow: TextOverflow.ellipsis),
-                              ),
-                            )
+                      CozyDropdownField<String>(
+                        label: 'Pendidikan Terakhir',
+                        value: _pendidikan,
+                        options: DukcapilConstants.pendidikan
+                            .map((e) => CozyDropdownOption(value: e, label: e))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setState(() => _pendidikan = v);

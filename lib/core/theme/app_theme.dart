@@ -429,6 +429,17 @@ class AppTheme {
           borderRadius: BorderRadius.circular(24),
         ),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: tokens.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: 0.12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: tokens.border, width: 1),
+        ),
+        textStyle: baseText.bodyMedium,
+      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: tokens.primary,
         contentTextStyle: baseText.bodyMedium?.copyWith(color: tokens.onPrimary),

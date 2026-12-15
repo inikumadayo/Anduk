@@ -17,6 +17,7 @@ import '../../core/services/excel_service.dart';
 import '../../core/services/pdf_report_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
+import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
 import '../warga/warga_list_providers.dart';
@@ -424,59 +425,45 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
             padding: const EdgeInsets.all(16),
             showDividers: false,
             children: [
-              DropdownButtonFormField<ReportType>(
-                initialValue: _type,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Pilih Laporan'),
-                items: const [
-                  DropdownMenuItem(
+              CozyDropdownField<ReportType>(
+                label: 'Pilih Laporan',
+                sheetSubtitle: 'Format PDF Vektor A4/F4 & Export Excel',
+                value: _type,
+                options: const [
+                  CozyDropdownOption(
                     value: ReportType.daftarWarga,
-                    child: Text(
-                      'Daftar Warga / Buku Induk (Filter Aktif)',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: 'Daftar Warga / Buku Induk',
+                    subtitle: 'Sesuai filter aktif di tab Warga',
                   ),
-                  DropdownMenuItem(
+                  CozyDropdownOption(
                     value: ReportType.rekapStatistik,
-                    child: Text(
-                      'Rekapitulasi Statistik Demografi (Agregat)',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: 'Rekapitulasi Statistik Demografi',
+                    subtitle: 'Ringkasan agregat tanpa NIK/nama pribadi',
                   ),
-                  DropdownMenuItem(
+                  CozyDropdownOption(
                     value: ReportType.rekapKk,
-                    child: Text(
-                      'Rekapitulasi Kartu Keluarga (Per KK)',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: 'Rekapitulasi Kartu Keluarga',
+                    subtitle: 'Daftar lengkap dikelompokkan per KK',
                   ),
-                  DropdownMenuItem(
+                  CozyDropdownOption(
                     value: ReportType.bukuMutasi,
-                    child: Text(
-                      'Buku Mutasi Penduduk (Tahun Ini)',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: 'Buku Mutasi Penduduk',
+                    subtitle: 'Rekap lahir, masuk, pindah & wafat tahun ini',
                   ),
-                  DropdownMenuItem(
+                  CozyDropdownOption(
                     value: ReportType.registerSurat,
-                    child: Text(
-                      'Buku Register Surat Keluar',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: 'Buku Register Surat Keluar',
+                    subtitle: 'Arsip nomor surat yang telah diterbitkan',
                   ),
-                  DropdownMenuItem(
+                  CozyDropdownOption(
                     value: ReportType.distribusiPbb,
-                    child: Text(
-                      'Daftar Distribusi SPPT PBB (Grup Penerima)',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: 'Daftar Distribusi SPPT PBB',
+                    subtitle: 'Grup per penerima lengkap dengan kolom paraf',
                   ),
-                  DropdownMenuItem(
+                  CozyDropdownOption(
                     value: ReportType.rekapPbb,
-                    child: Text(
-                      'Rekapitulasi Progres & SPPT Belum Bagikan',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: 'Rekapitulasi Progres SPPT PBB',
+                    subtitle: 'Ringkasan per RT/RW & daftar belum dibagikan',
                   ),
                 ],
                 onChanged: (v) {

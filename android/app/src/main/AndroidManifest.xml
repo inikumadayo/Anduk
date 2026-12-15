@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Izin internet pasif khusus untuk Cek Pembaruan via GitHub Releases API -->
+    <!-- Izin internet pasif khusus untuk Cek Pembaruan & unduh APK via GitHub Releases -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Izin instalasi pembaruan APK langsung di dalam aplikasi (distribusi mandiri GitHub) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
     <application
         android:label="Anduk"
@@ -35,6 +37,15 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.apk_installer_provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

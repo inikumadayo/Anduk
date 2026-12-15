@@ -636,12 +636,13 @@ sequenceDiagram
             opt Versi lebih baru & != skippedVersion (atau isManual)
                 Svc->>Svc: Pilih aset .apk yang cocok dengan ABI perangkat (arm64-v8a / universal)
                 Svc-->>App: Tampilkan UpdateBottomSheet (Versi, Tanggal, Changelog Markdown, Ukuran APK)
-                App->>Browser: Klik "Unduh APK" -> url_launcher (LaunchMode.externalApplication)
+                App->>Svc: Klik "Unduh & Pasang" -> streaming download ke cache + cek SHA256SUMS.txt
+                Svc->>Browser: Buka Installer Native Android (FileProvider) / fallback Browser
             end
         end
     end
 ```
-- **Tanpa `REQUEST_INSTALL_PACKAGES`**: Dengan menyerahkan pengunduhan URL aset `.apk` resmi GitHub Release ke browser sistem, aplikasi tidak memerlukan izin instalasi paket berisiko tinggi yang sering memicu peringatan keamanan palsu pada Android 12–15+.
+- **In-App Download & Native `FileProvider` Installer (`ApkInstallerService`)**: APK diunduh secara streaming di dalam aplikasi dengan progress bar live, diverifikasi integritasnya terhadap `SHA256SUMS.txt`, lalu diluncurkan langsung ke dialog *"Perbarui Anduk?"* milik Android via `MainActivity.kt` (`MethodChannel` + `FileProvider` + izin `REQUEST_INSTALL_PACKAGES` khusus distribusi mandiri GitHub). Tautan cadangan *"Unduh lewat browser"* tetap disediakan.
 
 ### 6.5 Pipeline CI/CD GitHub Actions, Split-ABI APK & Konsistensi Keystore
 Agar fitur `GithubUpdateService` dapat memperbarui aplikasi secara mulus tanpa ditolak Android (*Package Signature Conflict*):

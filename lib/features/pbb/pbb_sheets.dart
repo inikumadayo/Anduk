@@ -8,6 +8,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../core/utils/nop_formatter.dart';
+import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 
@@ -590,14 +591,13 @@ class _PbbFilterSheetState extends ConsumerState<_PbbFilterSheet> {
           Row(
             children: [
               Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: widget.rtOptions.contains(_draft.rt) ? _draft.rt : '',
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'RT'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Semua RT')),
+                child: CozyDropdownField<String>(
+                  label: 'RT',
+                  value: widget.rtOptions.contains(_draft.rt) ? _draft.rt : '',
+                  options: [
+                    const CozyDropdownOption(value: '', label: 'Semua RT'),
                     ...widget.rtOptions.map(
-                      (rt) => DropdownMenuItem(value: rt, child: Text('RT $rt')),
+                      (rt) => CozyDropdownOption(value: rt, label: 'RT $rt'),
                     ),
                   ],
                   onChanged: (v) => setState(
@@ -607,14 +607,13 @@ class _PbbFilterSheetState extends ConsumerState<_PbbFilterSheet> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: widget.rwOptions.contains(_draft.rw) ? _draft.rw : '',
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'RW'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Semua RW')),
+                child: CozyDropdownField<String>(
+                  label: 'RW',
+                  value: widget.rwOptions.contains(_draft.rw) ? _draft.rw : '',
+                  options: [
+                    const CozyDropdownOption(value: '', label: 'Semua RW'),
                     ...widget.rwOptions.map(
-                      (rw) => DropdownMenuItem(value: rw, child: Text('RW $rw')),
+                      (rw) => CozyDropdownOption(value: rw, label: 'RW $rw'),
                     ),
                   ],
                   onChanged: (v) => setState(
@@ -625,16 +624,15 @@ class _PbbFilterSheetState extends ConsumerState<_PbbFilterSheet> {
             ],
           ),
           const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            initialValue: NopFormatter.jenisTanahOptions.contains(_draft.jenisTanah)
+          CozyDropdownField<String>(
+            label: 'Jenis Tanah / Lahan',
+            value: NopFormatter.jenisTanahOptions.contains(_draft.jenisTanah)
                 ? _draft.jenisTanah
                 : '',
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Jenis Tanah / Lahan'),
-            items: [
-              const DropdownMenuItem(value: '', child: Text('Semua Jenis')),
+            options: [
+              const CozyDropdownOption(value: '', label: 'Semua Jenis'),
               ...NopFormatter.jenisTanahOptions.map(
-                (j) => DropdownMenuItem(value: j, child: Text(j)),
+                (j) => CozyDropdownOption(value: j, label: j),
               ),
             ],
             onChanged: (v) => setState(
