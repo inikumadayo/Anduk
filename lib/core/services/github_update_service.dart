@@ -67,6 +67,9 @@ class GithubUpdateService {
     http.Client? client,
   }) : _client = client ?? http.Client();
 
+  /// Repositori rilis resmi aplikasi Anduk (dikunci agar pengguna tidak salah ubah).
+  static const String officialRepo = 'inikumadayo/Anduk';
+
   final PreferencesService _prefs;
   final http.Client _client;
 
@@ -90,7 +93,7 @@ class GithubUpdateService {
       }
     }
 
-    final repo = _prefs.loadGithubRepo();
+    const repo = officialRepo;
     final uri = Uri.parse('https://api.github.com/repos/$repo/releases/latest');
 
     try {

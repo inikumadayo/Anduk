@@ -7,21 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/providers/app_providers.dart';
 import '../../core/services/anduk_archive_service.dart';
 import '../../core/services/database_key_service.dart';
-import '../../core/services/github_update_service.dart';
 import '../../core/services/legacy_kdatabase_importer.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
-import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 
-/// Halaman Keamanan App Lock, Backup Terenkripsi `.anduk`, Migrasi K-Database Lama,
-/// serta Pembaruan Aplikasi dari GitHub Releases.
+/// Halaman Keamanan App Lock, Enkripsi Lokal, Backup Terenkripsi `.anduk`,
+/// serta Migrasi Data dari K-Database Lama.
 class BackupSecurityScreen extends ConsumerStatefulWidget {
   const BackupSecurityScreen({super.key});
 
@@ -160,7 +157,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
     final password = await _askPasswordDialog(
       title: 'Buat Backup Terenkripsi (.anduk)',
       subtitle:
-          'Arsip memuat database, pengaturan, serta template .docx dan dienkripsi penuh dengan AES-256-GCM.',
+          'Arsip memuat database, data PBB, pengaturan, serta template .docx dan dienkripsi penuh dengan AES-256-GCM.',
       confirmLabel: 'Buat & Bagikan',
     );
     if (password == null) return;
@@ -266,6 +263,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
         deviceKey: deviceKey,
       );
       ref.invalidate(profilWilayahProvider);
+      ref.invalidate(pbbModuleEnabledProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -306,9 +304,8 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
         await ref.read(pbbModuleEnabledProvider.notifier).setEnabled(true);
       }
       if (mounted) {
-        final pbbPart = res.pbbImported > 0
-            ? ', ${res.pbbImported} SPPT PBB'
-            : '';
+        final pbbPart =
+            res.pbbImported > 0 ? ', ${res.pbbImported} SPPT PBB' : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -329,158 +326,29 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
     }
   }
 
-  Future<void> _editGithubRepo() async {
-    final prefs = ref.read(preferencesServiceProvider);
-    final ctrl = TextEditingController(text: prefs.loadGithubRepo());
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Repositori GitHub Rilis'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(
-            labelText: 'owner/repo',
-            hintText: 'Contoh: inikumadayo/Anduk',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final v = ctrl.text.trim();
-              if (v.contains('/')) Navigator.of(ctx).pop(v);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    if (saved != null) {
-      await prefs.saveGithubRepo(saved);
-      setState(() {});
-    }
-  }
-
-  Future<void> _checkGithubUpdate() async {
-    setState(() => _busy = true);
-    try {
-      final updater = ref.read(githubUpdateServiceProvider);
-      final result = await updater.checkForUpdate(isManual: true);
-      if (!mounted) return;
-      setState(() => _busy = false);
-
-      switch (result.status) {
-        case UpdateCheckStatus.updateAvailable:
-          await _showUpdateDialog(result.release!);
-          break;
-        case UpdateCheckStatus.upToDate:
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Anduk v${result.currentVersion} sudah merupakan versi terbaru.',
-              ),
-            ),
-          );
-          break;
-        default:
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                result.errorMessage ?? 'Tidak dapat memeriksa pembaruan saat ini.',
-              ),
-            ),
-          );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _showUpdateDialog(GithubReleaseInfo release) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => CozySheetBody(
-        title: 'Pembaruan ${release.tagName}',
-        subtitle: release.releaseName,
-        trailing: release.formattedSize.isNotEmpty
-            ? SingleLineBadge(
-                label: release.formattedSize,
-                tone: BadgeTone.terracotta,
-              )
-            : null,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
-              child: SingleChildScrollView(
-                child: Text(
-                  release.changelog.isEmpty
-                      ? 'Pembaruan performa dan perbaikan bug.'
-                      : release.changelog,
-                  style: Theme.of(ctx).textTheme.bodyMedium,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      await ref
-                          .read(githubUpdateServiceProvider)
-                          .skipVersion(release.version);
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    child: const Text('Lewati Versi'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final target = release.downloadUrl ?? release.htmlUrl;
-                      if (target.isNotEmpty) {
-                        await launchUrl(
-                          Uri.parse(target),
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    },
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text('Unduh APK'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.cozy;
     final lockSvc = ref.watch(appLockServiceProvider);
-    final repo = ref.watch(preferencesServiceProvider).loadGithubRepo();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Keamanan, Backup & Update')),
+      appBar: AppBar(title: const Text('Keamanan & Backup Data')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: [
-          const CozySectionHeader(title: 'KEAMANAN & APP LOCK'),
+          const CozySectionHeader(title: 'KEAMANAN & PRIVASI'),
           CozyGroupedCard(
             children: [
+              CozyActionTile(
+                icon: Icons.verified_user_outlined,
+                iconBg: c.successSoft,
+                iconColor: c.success,
+                title: 'Enkripsi Database Lokal',
+                subtitle: 'SQLCipher AES-256 · Kunci di Hardware Keystore',
+                badgeText: 'Aktif',
+                badgeTone: BadgeTone.success,
+                showChevron: false,
+              ),
               CozyActionTile(
                 icon: Icons.lock_outline_rounded,
                 iconBg: lockSvc.isLockEnabled ? c.successSoft : c.surfaceMuted,
@@ -528,7 +396,8 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
                 iconBg: c.accentSoft,
                 iconColor: c.accent,
                 title: 'Ekspor Backup (.anduk)',
-                subtitle: 'Database + Pengaturan + Template .docx (AES-256-GCM)',
+                subtitle:
+                    'Database, PBB, Pengaturan & Template .docx (AES-256-GCM)',
                 onTap: _busy ? null : _exportAndukBackup,
               ),
               CozyActionTile(
@@ -550,28 +419,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
           ),
 
           const SizedBox(height: 26),
-          const CozySectionHeader(title: 'PEMBARUAN GITHUB RELEASES'),
-          CozyGroupedCard(
-            children: [
-              CozyActionTile(
-                icon: Icons.system_update_outlined,
-                iconBg: c.tealSoft,
-                iconColor: c.teal,
-                title: 'Cek Pembaruan Sekarang',
-                subtitle: 'Sumber: github.com/$repo',
-                onTap: _busy ? null : _checkGithubUpdate,
-              ),
-              CozyActionTile(
-                icon: Icons.link_rounded,
-                title: 'Ubah Repositori GitHub',
-                subtitle: repo,
-                onTap: _editGithubRepo,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 26),
-          const CozySectionHeader(title: 'UTILITAS MIGRASI SEMENTARA'),
+          const CozySectionHeader(title: 'MIGRASI DATA LAMA'),
           CozyGroupedCard(
             children: [
               CozyActionTile(
