@@ -7,7 +7,7 @@
 | **Framework & Bahasa** | Flutter (Material 3) • Dart 3.x |
 | **Arsitektur** | Isolate-Backed Reactive Feature-First Architecture (Drift + Riverpod + GoRouter) |
 | **Target Performa** | Locked 60/120 FPS • Query Filter < 30 ms pada 20.000+ Warga • Zero UI Thread Blocking |
-| **Versi Dokumen** | 3.2 (Sensor NIK/KK, Buku Register Surat Keluar, & CI/CD GitHub Actions) |
+| **Versi Dokumen** | 3.3 (Modul Opsional Distribusi SPPT PBB Multi-Tahun, Skema v2, & Migrasi PBB) |
 
 ---
 
@@ -62,7 +62,7 @@ flowchart TB
 | :--- | :--- | :--- |
 | **State & DI** | `flutter_riverpod` | Reactive state dengan `.select()` & `.autoDispose` untuk mencegah *rebuild* berlebih. |
 | **Navigasi** | `go_router` | `StatefulShellRoute.indexedStack` 4 tab + pengiriman argumen *type-safe*. |
-| **Database Terenkripsi** | `drift`, `sqlcipher_flutter_libs` | Enkripsi SQLite **AES-256 *at-rest*** di *background isolate*, mendukung FTS5 full-text search, SQL Views, & transaksi atomik. |
+| **Database Terenkripsi** | `drift`, `sqlite3` (native hook `source: sqlcipher`) | Enkripsi SQLite **AES-256 *at-rest*** di *background isolate*, mendukung FTS5 full-text search, SQL Views, migrasi skema `v1 → v2`, & transaksi atomik. |
 | **PDF & Print** | `pdf`, `printing` | Layout dokumen vektor ukuran **A4 & F4/Folio**, pratinjau PDF asli, print WiFi/USB/BT, & share. |
 | **Excel / CSV** | `excel`, `csv` | Pembacaan impor toleran & penulisan laporan `.xlsx` multi-kolom. |
 | **Word `.docx` & Arsip** | `archive`, `xml` | Manipulasi ZIP/XML multi-template `.docx` serta pengemasan bundel backup `.anduk`. |
@@ -183,6 +183,41 @@ erDiagram
         int tag_id PK, FK
     }
 
+    OBJEK_PBB {
+        int id PK
+        text nop UK "18 digit numerik unik"
+        text nib "Opsional: Nomor Identifikasi Bidang"
+        text alamat_objek
+        text rt "3 digit (001)"
+        text rw "3 digit (005)"
+        real luas_tanah "m2"
+        real luas_bangunan "m2"
+        text jenis_tanah "Pekarangan | Sawah | Tegalan | Bangunan | Lainnya"
+        int pemilik_warga_id FK "Nullable ON DELETE SET NULL"
+        text nama_pemilik "Snapshot / teks bebas pemilik SPPT"
+        text alamat_pemilik
+        int penerima_warga_id FK "Nullable ON DELETE SET NULL"
+        text nama_penerima "Snapshot / teks bebas penerima fisik SPPT"
+        text alamat_penerima
+        text no_telepon_penerima "Fallback WA bila non-warga"
+        text status_objek "aktif | dipecah | nonaktif"
+        text induk_nop "Nullable: NOP induk hasil Split NOP"
+        text catatan
+        text created_at
+        text updated_at
+    }
+
+    SPPT_TAHUNAN {
+        int id PK
+        int objek_id FK "ON DELETE CASCADE"
+        int tahun_pajak "Contoh: 2026 (UNIQUE dgn objek_id)"
+        text status_distribusi "belum | dibagikan | dititipkan | bermasalah"
+        text tanggal_dibagikan "Nullable YYYY-MM-DD"
+        text diterima_oleh "Opsional: nama penerima/penitip fisik"
+        text keterangan "Catatan distribusi / detail masalah"
+        text updated_at
+    }
+
     KARTU_KELUARGA ||--o{ WARGA : "menaungi"
     WARGA ||--o{ LOG_MUTASI : "riwayat kejadian"
     WARGA ||--o{ LOG_SURAT : "riwayat surat"
@@ -191,6 +226,8 @@ erDiagram
     KARTU_KELUARGA ||--o{ KK_TAGS : "memiliki"
     TAGS ||--o{ WARGA_TAGS : "melabeli"
     TAGS ||--o{ KK_TAGS : "melabeli"
+    WARGA ||--o{ OBJEK_PBB : "pemilik / penerima (opsional)"
+    OBJEK_PBB ||--o{ SPPT_TAHUNAN : "riwayat distribusi per tahun"
 ```
 
 ### 3.2 DDL SQLite, View Resolusi Domisili & FTS5 Search
@@ -353,8 +390,93 @@ CREATE VIRTUAL TABLE warga_fts USING fts5(
   content='warga',
   content_rowid='id'
 );
+
+-- 7. Modul Opsional Distribusi SPPT PBB (Skema v2)
+CREATE TABLE objek_pbb (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nop TEXT NOT NULL UNIQUE CHECK (length(nop) = 18),
+  nib TEXT NOT NULL DEFAULT '',
+  alamat_objek TEXT NOT NULL DEFAULT '',
+  rt TEXT NOT NULL DEFAULT '',
+  rw TEXT NOT NULL DEFAULT '',
+  luas_tanah REAL NOT NULL DEFAULT 0,
+  luas_bangunan REAL NOT NULL DEFAULT 0,
+  jenis_tanah TEXT NOT NULL DEFAULT 'Pekarangan',
+  pemilik_warga_id INTEGER REFERENCES warga(id) ON DELETE SET NULL,
+  nama_pemilik TEXT NOT NULL DEFAULT '',
+  alamat_pemilik TEXT NOT NULL DEFAULT '',
+  penerima_warga_id INTEGER REFERENCES warga(id) ON DELETE SET NULL,
+  nama_penerima TEXT NOT NULL DEFAULT '',
+  alamat_penerima TEXT NOT NULL DEFAULT '',
+  no_telepon_penerima TEXT NOT NULL DEFAULT '',
+  status_objek TEXT NOT NULL DEFAULT 'aktif'
+    CHECK (status_objek IN ('aktif', 'dipecah', 'nonaktif')),
+  induk_nop TEXT, -- Nullable: menyimpan NOP asal bila hasil Split NOP
+  catatan TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_objek_pbb_status_rtrw ON objek_pbb(status_objek, rw, rt);
+CREATE INDEX idx_objek_pbb_penerima ON objek_pbb(penerima_warga_id, nama_penerima COLLATE NOCASE);
+CREATE INDEX idx_objek_pbb_induk ON objek_pbb(induk_nop);
+
+CREATE TABLE sppt_tahunan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  objek_id INTEGER NOT NULL REFERENCES objek_pbb(id) ON DELETE CASCADE,
+  tahun_pajak INTEGER NOT NULL,
+  status_distribusi TEXT NOT NULL DEFAULT 'belum'
+    CHECK (status_distribusi IN ('belum', 'dibagikan', 'dititipkan', 'bermasalah')),
+  tanggal_dibagikan TEXT, -- Nullable YYYY-MM-DD
+  diterima_oleh TEXT NOT NULL DEFAULT '',
+  keterangan TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(objek_id, tahun_pajak)
+);
+
+CREATE INDEX idx_sppt_tahun_status ON sppt_tahunan(tahun_pajak, status_distribusi);
+
+-- View Resolusi SPPT + Tautan Kontak Warga Penerima
+CREATE VIEW vw_sppt_lengkap AS
+SELECT
+  s.id AS sppt_id,
+  s.tahun_pajak,
+  s.status_distribusi,
+  s.tanggal_dibagikan,
+  s.diterima_oleh,
+  s.keterangan,
+  s.updated_at AS sppt_updated_at,
+  o.*,
+  COALESCE(NULLIF(wp.nama, ''), o.nama_penerima) AS nama_penerima_efektif,
+  COALESCE(NULLIF(wp.no_telepon, ''), o.no_telepon_penerima) AS wa_penerima_efektif,
+  COALESCE(NULLIF(wo.nama, ''), o.nama_pemilik) AS nama_pemilik_efektif
+FROM sppt_tahunan s
+INNER JOIN objek_pbb o ON o.id = s.objek_id
+LEFT JOIN warga wp ON wp.id = o.penerima_warga_id
+LEFT JOIN warga wo ON wo.id = o.pemilik_warga_id;
+
+-- FTS5 Virtual Table Pencarian Objek PBB (< 5 ms)
+CREATE VIRTUAL TABLE pbb_fts USING fts5(
+  nop,
+  nib,
+  alamat_objek,
+  nama_pemilik,
+  nama_penerima,
+  content='objek_pbb',
+  content_rowid='id'
+);
 ```
-*(Sinkronisasi `warga_fts` dijaga otomatis lewat 3 trigger ringan `AFTER INSERT / UPDATE / DELETE ON warga`).*
+*(Sinkronisasi `warga_fts` dan `pbb_fts` masing-masing dijaga otomatis lewat 3 trigger ringan `AFTER INSERT / UPDATE / DELETE`).*
+
+### 3.3 Strategi Migrasi Skema Drift (`schemaVersion: 1 → 2`)
+Untuk menjamin pengguna versi `v1.0.0` (skema v1) dapat memperbarui aplikasi tanpa kehilangan data warga, KK, mutasi, atau surat yang sudah ada:
+1. Naikkan `AppDatabase.schemaVersion` dari `1` ke `2`.
+2. Tambahkan blok `onUpgrade` pada `MigrationStrategy`:
+   - Bila `from < 2`:
+     1. Panggil `await m.createTable(objekPbb)` dan `await m.createTable(spptTahunan)`.
+     2. Buat indeks `idx_objek_pbb_status_rtrw`, `idx_objek_pbb_penerima`, `idx_objek_pbb_induk`, dan `idx_sppt_tahun_status`.
+     3. Buat view `vw_sppt_lengkap`, tabel virtual `pbb_fts`, serta 3 trigger sinkronisasi `pbb_fts_ai / ad / au`.
+3. `onCreate` pada instalasi baru tetap memanggil `m.createAll()` diikuti seluruh indeks, view (`vw_warga_lengkap` & `vw_sppt_lengkap`), FTS5 (`warga_fts` & `pbb_fts`), dan trigger sehingga struktur skema *fresh install* identik 100% dengan hasil *upgrade*.
 
 ---
 
@@ -410,15 +532,18 @@ Semua perubahan status penduduk dieksekusi dalam satu transaksi database:
 1. **`PdfReportBuilder` (`package:pdf` + `printing`) & Mode Sensor Privasi**:
    - Mendukung kertas **A4** (`210 × 297 mm`) dan **F4 / Folio** (`215 × 330 mm`), orientasi Portrait/Landscape, pembobotan lebar kolom (`flexWeight`), pengulangan header tabel tiap halaman, anti-*orphan* pada cetak grup KK, Kop Wilayah + ringkasan filter aktif otomatis, nomor halaman, dan blok tanda tangan opsional.
    - **Masking NIK & No. KK (`maskSensitiveIds`)**: Saat toggle *Samarkan NIK & No. KK* diaktifkan pada `ReportOptions`, fungsi `DataNormalizer.maskIdentity16(val)` menyensor digit ke-7 s/d 12 menjadi bintang (`320112******0001`) secara seragam pada output **PDF** maupun **Excel (`.xlsx`)**.
-   - Menyediakan 6 template laporan bawaan:
+   - Menyediakan 8 template laporan bawaan:
      1. *Laporan Rekapitulasi Statistik Demografi (Agregat per RT/RW, Usia L/P, Pendidikan, Pekerjaan, & Mutasi)*
      2. *Daftar Warga / Buku Induk / Buku Penduduk Sementara*
      3. *Rekapitulasi Kartu Keluarga*
      4. *Buku Mutasi Penduduk (Rekap Masuk & Keluar per Periode)*
      5. *Buku Register Surat Keluar*
      6. *Lembar Biodata Warga / KK Satuan*
+     7. *Daftar Distribusi SPPT PBB Tahunan (Grup per Penerima / Daftar Semua NOP + Kolom Tanda Terima)*
+     8. *Rekapitulasi Progres & Daftar SPPT Belum Dibagikan / Bermasalah (per Tahun Pajak & RT/RW)*
 2. **`ExcelService` (`package:excel`)**:
-   - Mengekspor hasil filter warga, daftar KK, buku mutasi, atau register surat keluar langsung ke file `.xlsx` (menghormati opsi `maskSensitiveIds`).
+   - Mengekspor hasil filter warga, daftar KK, buku mutasi, register surat keluar, maupun **daftar distribusi SPPT PBB** langsung ke file `.xlsx` (menghormati opsi `maskSensitiveIds` untuk laporan kependudukan).
+   - Menyediakan **Generator `Template_Import_PBB.xlsx`** dan **Importer Excel PBB Toleran** yang berjalan di *Worker Isolate* (`Isolate.run`), melakukan pembersihan NOP ke 18 digit, normalisasi RT/RW 3 digit, validasi baris duplikat/format, serta pratinjau hasil sebelum *batch upsert* transaksional.
 3. **`DocxTemplateService` & Penomoran Surat Otomatis (`SuratNumberGenerator`)**:
    - Mengelola banyak template `.docx` di tabel `docx_templates` (*Surat Pengantar RT*, *Surat Domisili*, *Surat Pemberitahuan Meninggal*, dll.).
    - **Auto-Nomor Surat**: Mengambil `MAX(no_urut) + 1` pada `tahun_buku` berjalan (bila opsi *Reset Tiap Tahun* aktif) dan memformat pola kustom dari Pengaturan (contoh: `{no_urut}/RT.{rt}-RW.{rw}/{bulan_romawi}/{tahun}` → `014/RT.002-RW.005/XII/2026`). Nomor ini otomatis ditampilkan di dialog konfirmasi (masih bisa diedit manual bila diperlukan), disuntikkan ke placeholder `{nomor_surat}` di dalam Word XML, lalu dicatat secara atomik ke tabel `log_surat`.
@@ -432,6 +557,22 @@ Menggantikan perhitungan statistik aplikasi lama yang terbatas dan berulang di m
   - *Distribusi Kategori (`GROUP BY`)*: Rekap per Wilayah (`GROUP BY rw_efektif, rt_efektif`), Pendidikan, Pekerjaan, Status Perkawinan (lengkap 4 status), Agama, Golongan Darah, serta Tag (`JOIN warga_tags / kk_tags GROUP BY tag_id`).
   - *Tren Mutasi Bulanan*: `SELECT substr(tanggal_mutasi, 1, 7) AS bulan, jenis_mutasi, COUNT(*) FROM log_mutasi WHERE tanggal_mutasi LIKE ':tahun-%' GROUP BY bulan, jenis_mutasi`.
 - **1-Tap Drill-Down Mapper**: Setiap baris hasil statistik menghasilkan objek `WargaFilterSpec` yang ekuivalen sehingga ketika diketuk pengguna, daftar warga menampilkan baris yang jumlahnya **dijamin sama persis** dengan angka di grafik.
+
+### 5.5 Desain Modul Distribusi SPPT PBB (`PbbDao` & `NopFormatter`)
+1. **Validasi & Pemformatan NOP (`NopFormatter`)**:
+   - Menyimpan NOP bersih 18 digit angka di SQLite (`340201000100100010`), lalu memformat tampilan menjadi `34.02.010.001.001-0001.0` pada UI, PDF, dan Excel menggunakan font `JetBrains Mono`.
+   - Menolak input/impor NOP selain 18 digit dengan pesan baris spesifik.
+2. **Pengelompokan Pintar per Penerima (`watchSpptGroupedByPenerima`)**:
+   - Menentukan kunci grup deterministik: jika `penerima_warga_id != null`, gunakan `warga:<id>`; jika tidak, gunakan normalisasi `text:<LOWER(TRIM(nama_penerima))>` (fallback ke `nama_pemilik` atau `"Belum Ada Penerima"`).
+   - Setiap grup mengembalikan `PbbPenerimaGroup`: nama efektif, nomor WA efektif (jika ada), RT/RW dominan, daftar `SpptDetailItem`, serta ringkasan hitungan `total`, `dibagikan`, `dititipkan`, `bermasalah`, dan `belum`.
+3. **Operasi Transaksional Inti**:
+   - **`bukaTahunPajakBaru(int targetYear)`**: Menjalankan `INSERT OR IGNORE INTO sppt_tahunan (objek_id, tahun_pajak, status_distribusi) SELECT id, :targetYear, 'belum' FROM objek_pbb WHERE status_objek = 'aktif'` dalam satu transaksi sehingga histori tahun lama tidak pernah tertimpa dan NOP yang sudah `dipecah`/`nonaktif` tidak ikut terbawa.
+   - **`toggleGroupDistribusi(List<int> spptIds, String targetStatus, {String? diterimaOleh, String? keterangan})`**: Memperbarui seluruh baris SPPT dalam 1 grup penerima secara atomik (`tanggal_dibagikan = TODAY` bila `dibagikan`/`dititipkan`, `NULL` bila dikembalikan ke `belum`).
+   - **`splitObjekPbb(int parentId, List<SplitNopDraft> children, int activeYear)`**: Dalam 1 transaksi atomik: (a) mengubah `objek_pbb.status_objek = 'dipecah'` pada NOP induk (soft-archive), (b) menyisipkan seluruh NOP anak dengan `induk_nop = parent.nop` dan `status_objek = 'aktif'`, dan (c) membuat baris `sppt_tahunan` untuk `activeYear` bagi tiap NOP anak.
+4. **Cross-Database Autocomplete (`suggestOrangPbb(String query)`)**:
+   - Menggabungkan saran dari tabel `warga` (membawa `warga_id`, nama, alamat efektif, & no telepon) dan riwayat `objek_pbb` (untuk penerima/pemilik non-warga) dibatasi 8 kandidat teratas.
+5. **Ringkasan Ringan Beranda (`watchPbbSummary(int tahun)`)**:
+   - Satu query single-pass `SUM(CASE WHEN status_distribusi = ... THEN 1 ELSE 0 END)` pada `sppt_tahunan` berindeks `idx_sppt_tahun_status` (< 2 ms) untuk mengisi Kartu Progres PBB di Beranda.
 
 ---
 
@@ -452,19 +593,24 @@ Karena database menyimpan PII sensitif (NIK, No. KK, Nama Ibu Kandung, Tanggal L
 ### 6.2 Struktur Bundel Internal `.anduk` (Sebelum Dienkripsi AES-256-GCM)
 Menggantikan backup `.json` tunggal agar template surat `.docx` yang sudah diunggah pengguna juga ikut terselamatkan saat ganti perangkat:
 ```text
-Payload ZIP di dalam Anduk_Backup_2026-12-11.anduk
-├── manifest.json          # Versi aplikasi, skema v3, waktu ekspor, jumlah record, SHA-256 checksum
-├── data.json              # Seluruh isi kartu_keluarga, warga, log_mutasi, tags, relasi tag, saved_filters
-├── settings.json          # Profil wilayah, kop laporan, konfigurasi kategori usia
+Payload ZIP di dalam Anduk_Backup_2026-12-15.anduk
+├── manifest.json          # Versi aplikasi, skema v2 (archive v4), waktu ekspor, jumlah record (termasuk PBB), SHA-256 checksum
+├── data.json              # Seluruh isi kartu_keluarga, warga, log_mutasi, log_surat, tags, relasi tag, saved_filters, objek_pbb, & sppt_tahunan
+├── settings.json          # Profil wilayah, kop laporan, konfigurasi kategori usia, & toggle modul PBB
 └── templates/             # Seluruh file fisik .docx template surat milik pengguna
     ├── 1_surat_pengantar_rt.docx
     └── 2_pemberitahuan_meninggal.docx
 ```
+- **Kompatibilitas Mundur Restore `.anduk`**: Apabila pengguna merestore arsip `.anduk` buatan v1.0.0 yang belum memiliki key `objek_pbb` / `sppt_tahunan`, `AndukArchiveService` memperlakukan daftar PBB sebagai kosong (`[]`) tanpa error.
 - **Auto-Snapshot Safety Net**: Sebelum menjalankan *Hapus Massal* atau *Replace Backup*, `AndukArchiveService` otomatis membuat `auto_snapshot_latest.anduk` (terenkripsi dengan kunci Keystore perangkat) di direktori internal aplikasi sehingga pengguna memiliki tombol darurat *"Pulihkan Kondisi Sebelum Dihapus"*.
 
 ### 6.3 Isolasi Utilitas Sementara (`LegacyKDatabaseImporter`)
 - Ditempatkan terpisah di `lib/core/services/legacy_kdatabase_importer.dart`.
-- Membaca file `.json` dari aplikasi React Native lama (`K-Database` v1.0 / v2.0), mengabaikan data `pajak`, menormalisasi RT/RW ke 3 digit, mengekstrak `kartu_keluarga` dari `no_kk`, memetakan warga hidup → `aktif (setempat + domisili)`, warga pindah → `pindah` + `log_mutasi`, warga meninggal → `meninggal` + `log_mutasi`, serta memulihkan seluruh `tags`.
+- Membaca file `.json` dari aplikasi React Native lama (`K-Database` v1.0 / v2.0), menormalisasi RT/RW ke 3 digit, mengekstrak `kartu_keluarga` dari `no_kk`, memetakan warga hidup → `aktif (setempat + domisili)`, warga pindah → `pindah` + `log_mutasi`, warga meninggal → `meninggal` + `log_mutasi`, serta memulihkan seluruh `tags`.
+- **Migrasi `surat_pajak` Lama ke Modul PBB Baru**:
+  - Membaca array `surat_pajak` (atau alias `pajak` bila ada di backup lama), membersihkan tanda baca pada `nop` menjadi 18 digit (baris dengan NOP tidak valid dicatat di ringkasan skip agar tidak menggagalkan transaksi), menyalin `nib`, `alamat_objek_pajak` → `alamat_objek`, `luas_tanah`, `luas_bangunan`, `status` → `jenis_tanah`, `nama_pemilik`, `alamat_pemilik`, `nama_penerima`, `alamat_penerima`, dan `penjelas` → `catatan` / `keterangan`.
+  - Mencoba menautkan otomatis `penerima_warga_id` / `pemilik_warga_id` apabila nama persis cocok secara tunggal (*unambiguous case-insensitive match*) dengan warga aktif yang baru diimpor; bila ragu/ganda, tetap aman sebagai teks tanpa salah taut.
+  - Membuat baris `sppt_tahunan` untuk tahun berjalan dengan pemetaan `is_dibagikan == 1 ? 'dibagikan' : 'belum'`, serta otomatis mengaktifkan modul PBB di Pengaturan apabila minimal 1 objek PBB berhasil diimpor.
 
 ### 6.4 Arsitektur Cek Update dari GitHub Releases (`GithubUpdateService`)
 Dirancang khusus agar ramah terhadap sifat *offline-first* aplikasi dan bebas dari blokir *Google Play Protect*:
@@ -517,8 +663,8 @@ y:\FlutterApp\anduk\
 │       └── release.yml                        # CI/CD: Test, Sign Keystore, Split-ABI APK & GitHub Release
 ├── docs/
 │   ├── DESIGN.md                              # Design System: Sand & Warm Ink (Spacious Editorial)
-│   ├── PRD.md                                 # Product Requirements Document v3.2
-│   └── SDD.md                                 # Software Design Document v3.2
+│   ├── PRD.md                                 # Product Requirements Document v3.3
+│   └── SDD.md                                 # Software Design Document v3.3
 ├── lib/
 │   ├── main.dart                              # Entry point & ProviderScope
 │   ├── app.dart                               # MaterialApp.router, Tema M3, & AppLockOverlay
@@ -526,46 +672,54 @@ y:\FlutterApp\anduk\
 │   │   ├── constants/
 │   │   │   └── dukcapil_constants.dart        # Master referensi Dukcapil & kamus normalisasi
 │   │   ├── database/
-│   │   │   ├── app_database.dart              # Skema Drift, View, FTS5, & Background Isolate init
+│   │   │   ├── app_database.dart              # Skema Drift v2, View, FTS5, migrasi v1->v2, & Isolate init
+│   │   │   ├── tables.dart                    # Definisi tabel KK, Warga, Mutasi, Surat, Tag, & PBB
 │   │   │   └── daos/
 │   │   │       ├── kk_dao.dart                # CRUD KK, pecah KK, filter KK, deteksi KK tanpa Kepala
 │   │   │       ├── mutasi_dao.dart            # Transaksi mutasi masuk/keluar, rekap periode, & Undo
+│   │   │       ├── pbb_dao.dart               # CRUD Objek PBB, SPPT multi-tahun, grup penerima, Split NOP, FTS5
+│   │   │       ├── statistik_dao.dart         # Agregasi demografi 7-dimensi & tren mutasi
 │   │   │       ├── surat_dao.dart             # Counter nomor surat otomatis & Buku Register Surat Keluar
 │   │   │       ├── tag_dao.dart               # CRUD Tag & relasi warga_tags / kk_tags
-│   │   │       └── warga_dao.dart             # Proyeksi ringan, FTS5 + SQL Filter Engine, statistik
+│   │   │       └── warga_dao.dart             # Proyeksi ringan, FTS5 + SQL Filter Engine
 │   │   ├── models/
+│   │   │   ├── pbb_models.dart                # DTO PbbPenerimaGroup, SpptDetailItem, PbbSummary, PbbFilterSpec
 │   │   │   ├── warga_filter_spec.dart         # Spesifikasi filter, preset bawaan, & sort
-│   │   │   └── report_models.dart             # Model kertas A4/F4, bobot kolom, & payload laporan
+│   │   │   └── report_models.dart             # Model kertas A4/F4, bobot kolom, & payload 8 laporan
 │   │   ├── router/
-│   │   │   └── app_router.dart                # GoRouter 4-tab shell & detail routes
+│   │   │   └── app_router.dart                # GoRouter 4-tab shell + rute detail & /pbb
 │   │   ├── services/
-│   │   │   ├── anduk_archive_service.dart     # Backup/Restore .anduk (AES-256-GCM + ZIP) & Auto-Snapshot
+│   │   │   ├── anduk_archive_service.dart     # Backup/Restore .anduk (AES-256-GCM + ZIP, incl. PBB) & Snapshot
 │   │   │   ├── app_lock_service.dart          # SHA-256 PIN (SecureStorage), biometrik, & privacy screen
 │   │   │   ├── database_key_service.dart      # Manajemen kunci SQLCipher 256-bit di Hardware Keystore
 │   │   │   ├── docx_template_service.dart     # Multi-template Word (.docx) scanner & generator
-│   │   │   ├── excel_service.dart             # Import toleran & Export laporan .xlsx (Isolate)
+│   │   │   ├── excel_service.dart             # Import/Export Warga & PBB + Template_Import_PBB.xlsx (Isolate)
 │   │   │   ├── github_update_service.dart     # Cek rilis terbaru GitHub API, SemVer, & ABI APK selector
-│   │   │   ├── legacy_kdatabase_importer.dart # [Utilitas Sementara] Importer JSON aplikasi lama
-│   │   │   ├── pdf_report_service.dart        # Vector PDF Builder A4/F4 4 jenis laporan (Isolate)
-│   │   │   └── preferences_service.dart       # Profil wilayah, kop tanda tangan, & kategori usia
+│   │   │   ├── legacy_kdatabase_importer.dart # [Utilitas Sementara] Importer JSON lama (Warga + surat_pajak)
+│   │   │   ├── pdf_report_service.dart        # Vector PDF Builder A4/F4 8 jenis laporan (Isolate)
+│   │   │   └── preferences_service.dart       # Profil wilayah, kop tanda tangan, kategori usia, & toggle PBB
 │   │   ├── theme/
 │   │   │   └── app_theme.dart                 # Sand & Warm Ink Material 3 (Spacious Cozy Light & Dark)
 │   │   └── utils/
 │   │       ├── age_calculator.dart            # Hitung usia presisi & konversi batas tanggal SQL
 │   │       ├── data_normalizer.dart           # Normalisasi RT/RW ('001'), telepon WA, & sinonim Excel
-│   │       └── nik_parser.dart                # Ekstraksi saran Tgl Lahir & Gender dari 16 digit NIK
+│   │       ├── nik_parser.dart                # Ekstraksi saran Tgl Lahir & Gender dari 16 digit NIK
+│   │       └── nop_formatter.dart             # Validasi 18 digit NOP & format XX.XX.XXX.XXX.XXX-XXXX.X
 │   ├── shared/
-│   │   └── widgets/                           # SearchBar, FilterChips, PresetBar, TagPicker, PinPad
+│   │   └── widgets/                           # CozySheetShell, CozyIconButton, GroupedCard, SingleLineBadge, PinPad
 │   └── features/
-│       ├── beranda/                           # Tab 1: Hero Populasi & Layar Statistik Demografi Lengkap
+│       ├── beranda/                           # Tab 1: Hero Populasi, Kartu Progres PBB (opsional), & Akses Cepat
+│       ├── statistik/                         # Layar Statistik Demografi 7-Dimensi + 1-Tap Drill-Down
 │       ├── warga/                             # Tab 2: Direktori Warga O(1) List, FilterSheet, Detail & Form
 │       ├── keluarga_mutasi/                   # Tab 3: Direktori KK, Detail KK, & Buku Mutasi Penduduk
+│       ├── pbb/                               # Modul Opsional PBB: Daftar Grup/NOP, Detail, Form, Split NOP, Import
+│       ├── surat/                             # Pusat Template .docx & Buku Register Surat Keluar
 │       ├── report/                            # Layar Live PDF Preview (A4/F4) & Export Excel
-│       └── pengaturan/                        # Tab 4: Wilayah/Kop, Multi-Template .docx, Tag, PIN, Backup
+│       └── pengaturan/                        # Tab 4: Wilayah/Kop, Toggle PBB, Tag, PIN, Backup, Update GitHub
 └── test/
-    ├── utils/                                 # Test NikParser, AgeCalculator, DataNormalizer
-    ├── database/                              # Test Matriks Domisili, Buku Mutasi + Undo, FTS5 + Filter
-    └── services/                              # Test PDF A4/F4, Multi-Docx, Backup .anduk, & Legacy Import
+    ├── utils/                                 # Test NikParser, AgeCalculator, DataNormalizer, NopFormatter
+    ├── database/                              # Test Domisili/Mutasi, Filter/Statistik, & PBB (v1->v2, Split NOP)
+    └── services/                              # Test PDF A4/F4, Multi-Docx, Backup .anduk, Excel & Legacy PBB Import
 ```
 
 ---
@@ -574,4 +728,5 @@ y:\FlutterApp\anduk\
 
 1. **Domicile Matrix & Mutation Undo Test**: Memastikan seluruh transisi (`Tetap Domisili` ↔ `Merantau Non-Domisili`, `Pendatang Kos Tanpa KK` → `Alih KTP Tetap`, `Pindah 1 KK`, dan `Undo Mutasi` via `snapshot_sebelum`) menjaga akurasi hitungan *Penghuni Fisik* vs *Warga KTP Setempat*.
 2. **Benchmark Performa 20.000 Warga**: Pengujian menggunakan 20.000 data sintetis di SQLite in-memory untuk memverifikasi waktu eksekusi `watchFilteredWarga` + `warga_fts` tetap di bawah `30 ms`.
-3. **Parity & Multi-Page Print Test**: Memastikan kesamaan 100% angka Beranda vs Filter serta ketiadaan teks terpotong pada cetakan PDF A4 dan F4/Folio.
+3. **Parity & Multi-Page Print Test**: Memastikan kesamaan 100% angka Beranda vs Filter serta ketiadaan teks terpotong pada cetakan PDF A4 dan F4/Folio (termasuk laporan distribusi PBB).
+4. **PBB Schema Migration, Multi-Year & Legacy Import Test**: Memverifikasi migrasi aman database `v1 → v2` tanpa merusak data warga, operasi `bukaTahunPajakBaru` yang hanya menyalin NOP `aktif`, `splitObjekPbb` soft-archive (`induk_nop`), ceklis grup 1-ketuk, backup/restore `.anduk` kompatibel v1 & v2, serta impor `surat_pajak` dari JSON K-Database lama.

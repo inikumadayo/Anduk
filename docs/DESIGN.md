@@ -107,3 +107,29 @@ Dibundel *offline* di `assets/fonts/` menggunakan kombinasi huruf humanis bersih
    - Daftar KK hanya menampilkan **Nama Kepala Keluarga**, `RT/RW · Alamat`, dan pill `N jiwa` di kanan. Tombol `+ Tambah Anggota`, `Pecah KK`, dan `Pindah 1 KK` berada rapi di dalam layar/sheet **Detail KK**.
 5. **Bottom Navigation Bar**:
    - Tanpa kotak latar besar di belakang tiap tab—cukup ikon garis halus (`stroke 1.7` saat pasif, `stroke 2.3` berwarna `Terracotta Accent` saat aktif) dengan padding vertikal lega `12 dp`.
+   - **Tetap 4 Tab Utama** (`Beranda`, `Warga`, `Keluarga`, `Pengaturan`) meskipun Modul Distribusi SPPT PBB diaktifkan.
+
+---
+
+## 6. Spesifikasi UI Modul Opsional Distribusi SPPT PBB
+
+Seluruh layar dan modal Modul PBB wajib mengikuti aturan Palet C (**Sand & Warm Ink**), komponen standar `CozySheetBody` / `CozyIconButton`, dan disiplin *Single-Line Pill Guard*:
+
+1. **Integrasi di Beranda & Pengaturan (Modular)**:
+   - **Beranda**: Bila modul aktif, tampilkan **Kartu Progres Distribusi SPPT PBB** yang ringkas di bawah Kartu Hero Populasi (berisi label `Distribusi SPPT PBB`, pill tahun `2026`, batang progres halus warna `sage` + `ochre`, ringkasan `84 / 120 tersalurkan`, dan ikon panah ke `PbbScreen`).
+   - **Pengaturan**: Menyediakan sakelar `SwitchListTile` (*"Modul Distribusi SPPT PBB"*) serta tautan cepat membuka layar PBB.
+2. **Layar Utama Distribusi SPPT PBB (`PbbScreen`)**:
+   - **AppBar / Header**: Pemilih tahun pajak ringkas (`< 2026 >`) dengan `Single-Line Pill Guard`, tombol `CozyIconButton` (Cetak/Export & Menu Opsi: *Buka Tahun Baru*, *Import Excel*, *Unduh Template*), serta tombol pill `+ Tambah`.
+   - **Kartu Ringkasan Progres Tahunan**: Satu kartu putih (`radius 24 dp`) memuat persentase tersalurkan, batang progres bertumpuk, dan 4 angka ringkas 1-baris (`Belum`, `Bagikan`, `Titip`, `Masalah`).
+   - **Pencarian, Filter & Mode Tampilan**: Kolom search `surfaceSubtle`, deretan pill filter status 1-baris (*Semua*, *Belum*, *Dibagikan*, *Dititipkan*, *Bermasalah*), dan segmented switch lembut (`Per Penerima` | `Semua NOP`).
+   - **Kartu Grup per Penerima**:
+     - Ceklis cepat 1-ketuk di kiri untuk menandai seluruh SPPT milik penerima sebagai `Dibagikan` / `Belum`.
+     - 2 baris utama tenang: **Nama Penerima** (`15 sp SemiBold`) + `RT/RW · Alamat` (`12.5 sp textMuted`), didampingi pill 1-baris `3/3` (warna `sageSoft` bila tuntas, `ochreSoft` bila parsial) dan tombol WA bulat `sage` bila terhubung nomor telepon.
+     - Mengetuk baris membuka daftar lembar NOP milik penerima dengan angka NOP berformat `JetBrains Mono` (`34.02.010.001.001-0001.0`) serta status warna semantik:
+       - `Belum`: netral (`surfaceSubtle` / `textMuted`)
+       - `Dibagikan`: hijau lembut (`sageSoft` / `sage`)
+       - `Dititipkan`: kuning hangat (`ochreSoft` / `ochre`)
+       - `Bermasalah`: merah lembut (`danger` alpha 12% / `danger`)
+3. **Bottom Sheets PBB (`CozySheetBody` + `CozyDragHandle` + `CozySheetHeader`)**:
+   - **Sheet Ubah Status SPPT**: Pilihan 4 status (1-baris), input opsional `Diterima Oleh` (saat `Dititipkan`), dan `Keterangan` (wajib saat `Bermasalah`).
+   - **Sheet Pecah NOP (*Split NOP*)**: Menampilkan kartu NOP induk yang akan diarsipkan (`status = dipecah`) diikuti daftar dinamis form NOP anak (minimal 2 NOP) dengan tombol `+ Tambah Bidang` dan konfirmasi atomik.

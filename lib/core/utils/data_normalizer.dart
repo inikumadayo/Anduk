@@ -93,6 +93,14 @@ class DataNormalizer {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
+  /// Membersihkan nomor telepon/HP menjadi format ringkas untuk penyimpanan lokal.
+  static String normalizePhone(String? raw) {
+    if (raw == null) return '';
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return '';
+    return digits;
+  }
+
   /// Menormalisasi nomor HP Indonesia menjadi format WhatsApp `628...`.
   static String? normalizeWhatsAppNumber(String? raw) {
     if (raw == null) return null;

@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../features/beranda/beranda_screen.dart';
 import '../../features/keluarga_mutasi/keluarga_mutasi_screen.dart';
 import '../../features/keluarga_mutasi/kk_detail_screen.dart';
+import '../../features/pbb/pbb_detail_screen.dart';
+import '../../features/pbb/pbb_form_screen.dart';
+import '../../features/pbb/pbb_screen.dart';
 import '../../features/pengaturan/backup_security_screen.dart';
 import '../../features/pengaturan/pengaturan_screen.dart';
 import '../../features/pengaturan/profil_wilayah_screen.dart';
@@ -128,6 +131,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: '/surat',
         builder: (_, _) => const SuratCenterScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/pbb',
+        builder: (_, _) => const PbbScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/pbb/add',
+        builder: (_, _) => const PbbFormScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/pbb/:id',
+        builder: (_, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? -1;
+          return PbbDetailScreen(objekId: id);
+        },
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/pbb/:id/edit',
+        builder: (_, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? -1;
+          return PbbFormScreen(objekId: id);
+        },
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

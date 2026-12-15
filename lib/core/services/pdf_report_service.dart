@@ -8,11 +8,14 @@ import '../constants/dukcapil_constants.dart';
 import '../database/app_database.dart';
 import '../database/daos/kk_dao.dart';
 import '../database/daos/mutasi_dao.dart';
+import '../database/daos/pbb_dao.dart';
 import '../database/daos/statistik_dao.dart';
+import '../models/pbb_models.dart';
 import '../models/report_models.dart';
 import '../services/preferences_service.dart';
 import '../utils/age_calculator.dart';
 import '../utils/data_normalizer.dart';
+import '../utils/nop_formatter.dart';
 
 /// Mesin pembangkit PDF Vektor (A4 & F4/Folio) dengan dukungan Sensor NIK/No. KK.
 /// Seluruh pembangkitan berjalan di Worker Isolate (`Isolate.run`) agar UI tetap 60/120 FPS.
@@ -817,6 +820,312 @@ class PdfReportService {
               ),
               oddRowDecoration: const pw.BoxDecoration(color: _zebraBg),
             ),
+            _buildSignatureBlock(options, profil, printedDate),
+          ],
+        ),
+      );
+
+      return doc.save();
+    });
+  }
+
+  /// 7. Daftar Distribusi SPPT PBB Tahunan (Grup per Penerima + Kolom Tanda Terima)
+  static Future<Uint8List> buildDistribusiPbbReport({
+    required List<SpptDetailItem> items,
+    required int tahunPajak,
+    required ProfilWilayah profil,
+    required ReportOptions options,
+  }) {
+    return Isolate.run(() {
+      final printedDate = DataNormalizer.formatDateId(
+        DataNormalizer.toIsoDate(DateTime.now()),
+      );
+      final pageFormat = resolvePageFormat(options, preferLandscape: true);
+      final groups = PbbDao.groupItemsByPenerima(items);
+
+      final dataRows = <List<String>>[];
+      var idx = 1;
+      for (final g in groups) {
+        for (var i = 0; i < g.items.length; i++) {
+          final it = g.items[i];
+          final statusText = switch (it.statusDistribusi) {
+            PbbStatusDistribusi.dibagikan => 'Dibagikan',
+            PbbStatusDistribusi.dititipkan => it.diterimaOleh.isNotEmpty
+                ? 'Titip (${it.diterimaOleh})'
+                : 'Dititipkan',
+            PbbStatusDistribusi.bermasalah => 'Bermasalah',
+            PbbStatusDistribusi.belum => 'Belum',
+          };
+          dataRows.add([
+            '${idx++}',
+            i == 0 ? g.namaPenerima : '',
+            NopFormatter.format(it.nop),
+            it.namaPemilikEfektif.isEmpty ? '-' : it.namaPemilikEfektif,
+            it.alamatObjek.isEmpty ? '-' : it.alamatObjek,
+            it.displayRtRw.isEmpty ? '-' : it.displayRtRw,
+            statusText,
+            it.tanggalDibagikan != null
+                ? DataNormalizer.formatDateId(it.tanggalDibagikan!)
+                : '',
+          ]);
+        }
+      }
+
+      final doc = pw.Document();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: pageFormat,
+          footer: _buildFooter,
+          build: (ctx) => [
+            _buildKopHeader(
+              profil: profil,
+              title: options.customTitle.trim().isNotEmpty
+                  ? options.customTitle.trim()
+                  : 'DAFTAR DISTRIBUSI SPPT PBB TAHUN $tahunPajak',
+              subtitle:
+                  'Total ${items.length} SPPT (${groups.length} penerima)'
+                  '${options.subtitleContext.isNotEmpty ? " · ${options.subtitleContext}" : ""}',
+              printedDate: printedDate,
+            ),
+            pw.TableHelper.fromTextArray(
+              headers: const [
+                'No',
+                'Penerima SPPT',
+                'NOP',
+                'Pemilik SPPT',
+                'Alamat Objek',
+                'RT/RW',
+                'Status',
+                'Tgl / Paraf',
+              ],
+              data: dataRows,
+              columnWidths: const {
+                0: pw.FlexColumnWidth(0.5),
+                1: pw.FlexColumnWidth(1.8),
+                2: pw.FlexColumnWidth(2.3),
+                3: pw.FlexColumnWidth(1.7),
+                4: pw.FlexColumnWidth(2.0),
+                5: pw.FlexColumnWidth(1.0),
+                6: pw.FlexColumnWidth(1.2),
+                7: pw.FlexColumnWidth(1.2),
+              },
+              border: pw.TableBorder.all(color: _border, width: 0.5),
+              headerDecoration: const pw.BoxDecoration(color: _headerBg),
+              headerStyle: pw.TextStyle(
+                fontSize: 7.5,
+                fontWeight: pw.FontWeight.bold,
+                color: _ink,
+              ),
+              cellStyle: const pw.TextStyle(fontSize: 7.2, color: _ink),
+              cellPadding: const pw.EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 3.5,
+              ),
+              oddRowDecoration: const pw.BoxDecoration(color: _zebraBg),
+              cellAlignments: {0: pw.Alignment.center},
+            ),
+            _buildSignatureBlock(options, profil, printedDate),
+          ],
+        ),
+      );
+
+      return doc.save();
+    });
+  }
+
+  /// 8. Rekapitulasi Progres & Daftar SPPT Belum Dibagikan / Bermasalah per Tahun & RT/RW
+  static Future<Uint8List> buildRekapPbbReport({
+    required List<SpptDetailItem> items,
+    required PbbSummaryDto summary,
+    required ProfilWilayah profil,
+    required ReportOptions options,
+  }) {
+    return Isolate.run(() {
+      final printedDate = DataNormalizer.formatDateId(
+        DataNormalizer.toIsoDate(DateTime.now()),
+      );
+      final pageFormat = resolvePageFormat(options, preferLandscape: false);
+
+      // Agregasi per RT/RW
+      final perWilayah = <String, List<SpptDetailItem>>{};
+      for (final it in items) {
+        final key = it.displayRtRw.isEmpty ? 'Tanpa RT/RW' : it.displayRtRw;
+        perWilayah.putIfAbsent(key, () => <SpptDetailItem>[]).add(it);
+      }
+      final wilayahKeys = perWilayah.keys.toList()..sort();
+
+      final pendingItems = items
+          .where(
+            (e) =>
+                e.statusDistribusi == PbbStatusDistribusi.belum ||
+                e.statusDistribusi == PbbStatusDistribusi.bermasalah,
+          )
+          .toList();
+
+      pw.Widget sectionTitle(String text) => pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 12, bottom: 5),
+            child: pw.Text(
+              text,
+              style: pw.TextStyle(
+                fontSize: 9.5,
+                fontWeight: pw.FontWeight.bold,
+                color: _ink,
+              ),
+            ),
+          );
+
+      final doc = pw.Document();
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: pageFormat,
+          footer: _buildFooter,
+          build: (ctx) => [
+            _buildKopHeader(
+              profil: profil,
+              title: options.customTitle.trim().isNotEmpty
+                  ? options.customTitle.trim()
+                  : 'REKAPITULASI DISTRIBUSI SPPT PBB TAHUN ${summary.tahunPajak}',
+              subtitle:
+                  'Tersalurkan ${summary.tersalurkan} dari ${summary.totalSppt} SPPT (${summary.progressPercent}%)',
+              printedDate: printedDate,
+            ),
+            sectionTitle('1. Ringkasan Status Distribusi'),
+            pw.TableHelper.fromTextArray(
+              headers: const ['Status Distribusi', 'Jumlah SPPT', 'Keterangan'],
+              data: [
+                [
+                  'Dibagikan Langsung',
+                  '${summary.dibagikan}',
+                  'Sudah diterima langsung oleh penerima',
+                ],
+                [
+                  'Dititipkan',
+                  '${summary.dititipkan}',
+                  'Diserahkan melalui keluarga/tetangga/perwakilan',
+                ],
+                [
+                  'Belum Dibagikan',
+                  '${summary.belum}',
+                  'Menunggu penyaluran ke penerima',
+                ],
+                [
+                  'Bermasalah',
+                  '${summary.bermasalah}',
+                  'Pindah / tidak ditemukan / perlu tindak lanjut',
+                ],
+                [
+                  'TOTAL SPPT TAHUN ${summary.tahunPajak}',
+                  '${summary.totalSppt}',
+                  'Progres tersalurkan: ${summary.progressPercent}%',
+                ],
+              ],
+              border: pw.TableBorder.all(color: _border, width: 0.5),
+              headerDecoration: const pw.BoxDecoration(color: _headerBg),
+              headerStyle: pw.TextStyle(
+                fontSize: 8,
+                fontWeight: pw.FontWeight.bold,
+                color: _ink,
+              ),
+              cellStyle: const pw.TextStyle(fontSize: 8, color: _ink),
+              cellPadding: const pw.EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: 3.5,
+              ),
+              oddRowDecoration: const pw.BoxDecoration(color: _zebraBg),
+            ),
+            if (wilayahKeys.isNotEmpty) ...[
+              sectionTitle('2. Progres Distribusi per Wilayah RT / RW'),
+              pw.TableHelper.fromTextArray(
+                headers: const [
+                  'Wilayah',
+                  'Total',
+                  'Dibagikan',
+                  'Dititipkan',
+                  'Belum',
+                  'Bermasalah',
+                ],
+                data: wilayahKeys.map((k) {
+                  final list = perWilayah[k]!;
+                  final d = list
+                      .where((e) => e.statusDistribusi == PbbStatusDistribusi.dibagikan)
+                      .length;
+                  final t = list
+                      .where((e) => e.statusDistribusi == PbbStatusDistribusi.dititipkan)
+                      .length;
+                  final b = list
+                      .where((e) => e.statusDistribusi == PbbStatusDistribusi.belum)
+                      .length;
+                  final m = list
+                      .where((e) => e.statusDistribusi == PbbStatusDistribusi.bermasalah)
+                      .length;
+                  return [k, '${list.length}', '$d', '$t', '$b', '$m'];
+                }).toList(),
+                border: pw.TableBorder.all(color: _border, width: 0.5),
+                headerDecoration: const pw.BoxDecoration(color: _headerBg),
+                headerStyle: pw.TextStyle(
+                  fontSize: 8,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _ink,
+                ),
+                cellStyle: const pw.TextStyle(fontSize: 8, color: _ink),
+                cellPadding: const pw.EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 3.5,
+                ),
+                oddRowDecoration: const pw.BoxDecoration(color: _zebraBg),
+              ),
+            ],
+            if (pendingItems.isNotEmpty) ...[
+              sectionTitle(
+                '3. Daftar Tindak Lanjut (Belum Dibagikan & Bermasalah: ${pendingItems.length} SPPT)',
+              ),
+              pw.TableHelper.fromTextArray(
+                headers: const [
+                  'No',
+                  'NOP',
+                  'Penerima / Pemilik',
+                  'RT/RW',
+                  'Status',
+                  'Keterangan',
+                ],
+                data: [
+                  for (var i = 0; i < pendingItems.length; i++)
+                    [
+                      '${i + 1}',
+                      NopFormatter.format(pendingItems[i].nop),
+                      pendingItems[i].displayPenerima,
+                      pendingItems[i].displayRtRw.isEmpty
+                          ? '-'
+                          : pendingItems[i].displayRtRw,
+                      pendingItems[i].statusDistribusi.label,
+                      pendingItems[i].keterangan.isEmpty
+                          ? '-'
+                          : pendingItems[i].keterangan,
+                    ],
+                ],
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(0.5),
+                  1: pw.FlexColumnWidth(2.4),
+                  2: pw.FlexColumnWidth(2.0),
+                  3: pw.FlexColumnWidth(1.0),
+                  4: pw.FlexColumnWidth(1.1),
+                  5: pw.FlexColumnWidth(2.0),
+                },
+                border: pw.TableBorder.all(color: _border, width: 0.5),
+                headerDecoration: const pw.BoxDecoration(color: _headerBg),
+                headerStyle: pw.TextStyle(
+                  fontSize: 7.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _ink,
+                ),
+                cellStyle: const pw.TextStyle(fontSize: 7.2, color: _ink),
+                cellPadding: const pw.EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 3,
+                ),
+                oddRowDecoration: const pw.BoxDecoration(color: _zebraBg),
+              ),
+            ],
             _buildSignatureBlock(options, profil, printedDate),
           ],
         ),

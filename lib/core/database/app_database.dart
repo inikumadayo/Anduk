@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'daos/kk_dao.dart';
 import 'daos/mutasi_dao.dart';
+import 'daos/pbb_dao.dart';
 import 'daos/statistik_dao.dart';
 import 'daos/surat_dao.dart';
 import 'daos/tag_dao.dart';
@@ -25,6 +26,8 @@ part 'app_database.g.dart';
     KkTagsTable,
     DocxTemplatesTable,
     LogSuratTable,
+    ObjekPbbTable,
+    SpptTahunanTable,
   ],
   daos: [
     WargaDao,
@@ -33,6 +36,7 @@ part 'app_database.g.dart';
     TagDao,
     StatistikDao,
     SuratDao,
+    PbbDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -66,13 +70,21 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _createIndexesViewsAndFts();
+          await _createPbbIndexesViewAndFts();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(objekPbbTable);
+            await m.createTable(spptTahunanTable);
+            await _createPbbIndexesViewAndFts();
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON;');
@@ -159,6 +171,77 @@ class AppDatabase extends _$AppDatabase {
         VALUES ('delete', old.id, old.nik, COALESCE(old.no_kk, ''), old.nama, old.alamat_luar, old.pekerjaan);
         INSERT INTO warga_fts(rowid, nik, no_kk, nama, alamat_luar, pekerjaan)
         VALUES (new.id, new.nik, COALESCE(new.no_kk, ''), new.nama, new.alamat_luar, new.pekerjaan);
+      END;
+    ''');
+  }
+
+  /// Indeks, View resolusi kontak penerima, & FTS5 untuk Modul PBB (Skema v2).
+  Future<void> _createPbbIndexesViewAndFts() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_objek_pbb_status_rtrw ON objek_pbb(status_objek, rw, rt);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_objek_pbb_penerima ON objek_pbb(penerima_warga_id, nama_penerima COLLATE NOCASE);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_objek_pbb_induk ON objek_pbb(induk_nop);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_sppt_tahun_status ON sppt_tahunan(tahun_pajak, status_distribusi);',
+    );
+
+    await customStatement('''
+      CREATE VIEW IF NOT EXISTS vw_sppt_lengkap AS
+      SELECT
+        s.id AS sppt_id,
+        s.tahun_pajak,
+        s.status_distribusi,
+        s.tanggal_dibagikan,
+        s.diterima_oleh,
+        s.keterangan,
+        s.updated_at AS sppt_updated_at,
+        o.*,
+        COALESCE(NULLIF(wp.nama, ''), o.nama_penerima) AS nama_penerima_efektif,
+        COALESCE(NULLIF(wp.no_telepon, ''), o.no_telepon_penerima) AS wa_penerima_efektif,
+        COALESCE(NULLIF(wo.nama, ''), o.nama_pemilik) AS nama_pemilik_efektif
+      FROM sppt_tahunan s
+      INNER JOIN objek_pbb o ON o.id = s.objek_id
+      LEFT JOIN warga wp ON wp.id = o.penerima_warga_id
+      LEFT JOIN warga wo ON wo.id = o.pemilik_warga_id;
+    ''');
+
+    await customStatement('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS pbb_fts USING fts5(
+        nop,
+        nib,
+        alamat_objek,
+        nama_pemilik,
+        nama_penerima,
+        content='objek_pbb',
+        content_rowid='id'
+      );
+    ''');
+
+    await customStatement('''
+      CREATE TRIGGER IF NOT EXISTS pbb_fts_ai AFTER INSERT ON objek_pbb BEGIN
+        INSERT INTO pbb_fts(rowid, nop, nib, alamat_objek, nama_pemilik, nama_penerima)
+        VALUES (new.id, new.nop, new.nib, new.alamat_objek, new.nama_pemilik, new.nama_penerima);
+      END;
+    ''');
+
+    await customStatement('''
+      CREATE TRIGGER IF NOT EXISTS pbb_fts_ad AFTER DELETE ON objek_pbb BEGIN
+        INSERT INTO pbb_fts(pbb_fts, rowid, nop, nib, alamat_objek, nama_pemilik, nama_penerima)
+        VALUES ('delete', old.id, old.nop, old.nib, old.alamat_objek, old.nama_pemilik, old.nama_penerima);
+      END;
+    ''');
+
+    await customStatement('''
+      CREATE TRIGGER IF NOT EXISTS pbb_fts_au AFTER UPDATE ON objek_pbb BEGIN
+        INSERT INTO pbb_fts(pbb_fts, rowid, nop, nib, alamat_objek, nama_pemilik, nama_penerima)
+        VALUES ('delete', old.id, old.nop, old.nib, old.alamat_objek, old.nama_pemilik, old.nama_penerima);
+        INSERT INTO pbb_fts(rowid, nop, nib, alamat_objek, nama_pemilik, nama_penerima)
+        VALUES (new.id, new.nop, new.nib, new.alamat_objek, new.nama_pemilik, new.nama_penerima);
       END;
     ''');
   }

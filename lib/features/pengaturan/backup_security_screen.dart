@@ -230,13 +230,17 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
 
       ref.invalidate(profilWilayahProvider);
       ref.invalidate(savedFilterPresetsProvider);
+      ref.invalidate(pbbModuleEnabledProvider);
       await _loadCapabilities();
 
       if (mounted) {
+        final pbbInfo = summary.pbbObjekCount > 0
+            ? ', ${summary.pbbObjekCount} objek PBB'
+            : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Restore berhasil: ${summary.wargaCount} warga, ${summary.kkCount} KK, ${summary.templateCount} template.',
+              'Restore berhasil: ${summary.wargaCount} warga, ${summary.kkCount} KK, ${summary.templateCount} template$pbbInfo.',
             ),
           ),
         );
@@ -296,13 +300,20 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
       final res = await LegacyKDatabaseImporter.importJsonString(
         db: ref.read(appDatabaseProvider),
         jsonContent: jsonStr,
+        targetPbbYear: ref.read(pbbActiveYearProvider),
       );
+      if (res.pbbImported > 0) {
+        await ref.read(pbbModuleEnabledProvider.notifier).setEnabled(true);
+      }
       if (mounted) {
+        final pbbPart = res.pbbImported > 0
+            ? ', ${res.pbbImported} SPPT PBB'
+            : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               'Migrasi selesai: ${res.wargaImported} warga, ${res.kkImported} KK, '
-              '${res.mutasiImported} mutasi, ${res.tagsImported} tag (${res.skippedCount} dilewati).',
+              '${res.mutasiImported} mutasi, ${res.tagsImported} tag$pbbPart (${res.skippedCount + res.pbbSkipped} dilewati).',
             ),
           ),
         );
@@ -567,7 +578,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
                 icon: Icons.swap_horizontal_circle_outlined,
                 title: 'Migrasi dari K-Database Lama (.json)',
                 subtitle:
-                    'Konversi backup aplikasi React Native lama (tanpa data PBB)',
+                    'Konversi backup React Native lama (Warga, KK, Tag & SPPT PBB)',
                 onTap: _busy ? null : _importLegacyJson,
               ),
             ],

@@ -22,6 +22,8 @@ class AndukRestoreSummary {
     required this.tagCount,
     required this.templateCount,
     required this.suratCount,
+    this.pbbObjekCount = 0,
+    this.pbbSpptCount = 0,
   });
 
   final int kkCount;
@@ -30,6 +32,8 @@ class AndukRestoreSummary {
   final int tagCount;
   final int templateCount;
   final int suratCount;
+  final int pbbObjekCount;
+  final int pbbSpptCount;
 }
 
 /// Layanan Backup & Restore bundel terenkripsi `.anduk` (ZIP + AES-256-GCM + PBKDF2 100k iterasi)
@@ -154,6 +158,8 @@ class AndukArchiveService {
     final kkTagRows = await db.select(db.kkTagsTable).get();
     final templateRows = await db.select(db.docxTemplatesTable).get();
     final suratRows = await db.select(db.logSuratTable).get();
+    final objekPbbRows = await db.select(db.objekPbbTable).get();
+    final spptTahunanRows = await db.select(db.spptTahunanTable).get();
 
     final archive = Archive();
     final templateArchiveMap = <int, String>{};
@@ -184,6 +190,8 @@ class AndukArchiveService {
           )
           .toList(),
       'log_surat': suratRows.map((e) => e.toJson()).toList(),
+      'objek_pbb': objekPbbRows.map((e) => e.toJson()).toList(),
+      'sppt_tahunan': spptTahunanRows.map((e) => e.toJson()).toList(),
     };
 
     final dataBytes = utf8.encode(jsonEncode(dataPayload));
@@ -198,6 +206,7 @@ class AndukArchiveService {
           .map((e) => e.toJson())
           .toList(),
       'githubRepo': prefs.loadGithubRepo(),
+      'pbbModuleEnabled': prefs.loadPbbModuleEnabled(),
     };
     final settingsBytes = utf8.encode(jsonEncode(settingsPayload));
 
@@ -213,6 +222,8 @@ class AndukArchiveService {
         'tags': tagRows.length,
         'docx_templates': templateRows.length,
         'log_surat': suratRows.length,
+        'objek_pbb': objekPbbRows.length,
+        'sppt_tahunan': spptTahunanRows.length,
       },
     };
     final manifestBytes = utf8.encode(jsonEncode(manifestPayload));
@@ -303,9 +314,15 @@ class AndukArchiveService {
         .cast<Map<String, dynamic>>();
     final suratList =
         (data['log_surat'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final objekPbbList =
+        (data['objek_pbb'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final spptTahunanList = (data['sppt_tahunan'] as List? ?? const [])
+        .cast<Map<String, dynamic>>();
 
     await db.transaction(() async {
       // Hapus data lama sesuai urutan dependensi FK
+      await db.delete(db.spptTahunanTable).go();
+      await db.delete(db.objekPbbTable).go();
       await db.delete(db.logSuratTable).go();
       await db.delete(db.docxTemplatesTable).go();
       await db.delete(db.wargaTagsTable).go();
@@ -364,6 +381,16 @@ class AndukArchiveService {
             .into(db.logSuratTable)
             .insert(LogSuratRow.fromJson(j).toCompanion(true));
       }
+      for (final j in objekPbbList) {
+        await db
+            .into(db.objekPbbTable)
+            .insert(ObjekPbbRow.fromJson(j).toCompanion(true));
+      }
+      for (final j in spptTahunanList) {
+        await db
+            .into(db.spptTahunanTable)
+            .insert(SpptTahunanRow.fromJson(j).toCompanion(true));
+      }
     });
 
     // Pulihkan settings.json bila tersedia
@@ -390,6 +417,9 @@ class AndukArchiveService {
           (settings['githubRepo'] as String).contains('/')) {
         await prefs.saveGithubRepo(settings['githubRepo'] as String);
       }
+      if (settings['pbbModuleEnabled'] is bool) {
+        await prefs.savePbbModuleEnabled(settings['pbbModuleEnabled'] as bool);
+      }
     }
 
     return AndukRestoreSummary(
@@ -399,6 +429,8 @@ class AndukArchiveService {
       tagCount: tagList.length,
       templateCount: templateList.length,
       suratCount: suratList.length,
+      pbbObjekCount: objekPbbList.length,
+      pbbSpptCount: spptTahunanList.length,
     );
   }
 

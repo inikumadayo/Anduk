@@ -4,10 +4,10 @@
 | Atribut | Detail |
 | :--- | :--- |
 | **Nama Produk** | **Anduk** (Administrasi Kependudukan Lingkungan & Desa) |
-| **Fokus Produk** | Buku Induk Warga & KK, Klasifikasi Domisili vs Non-Domisili, Buku Mutasi Masuk/Keluar, Filter Presisi, & Cetak Resmi |
+| **Fokus Produk** | Buku Induk Warga & KK, Klasifikasi Domisili vs Non-Domisili, Buku Mutasi Masuk/Keluar, Filter Presisi, Cetak Resmi, & Modul Opsional Distribusi SPPT PBB |
 | **Referensi Domain** | Praktik Nyata RT/RW/Dusun & Standar Buku Administrasi Penduduk (Permendagri No. 47 Tahun 2016) |
 | **Target Platform** | Android & iOS (100% Offline-First, High-Performance Flutter App) |
-| **Versi Dokumen** | 3.2 (Sensor Privasi Cetak, Register Surat Keluar, & CI/CD GitHub Actions) |
+| **Versi Dokumen** | 3.3 (Modul Opsional Distribusi SPPT PBB Multi-Tahun & Migrasi PBB K-Database) |
 
 ---
 
@@ -25,6 +25,7 @@ Aplikasi sederhana umumnya gagal membedakan warga **KTP setempat yang merantau k
 2. **Buku Mutasi Penduduk Otomatis (Event Log)**: Mencatat setiap pergerakan penduduk—baik **Mutasi Masuk** (*Kelahiran*, *Pindah Masuk*, *Pendatang Baru*) maupun **Mutasi Keluar / Perubahan** (*Pergi Merantau*, *Kembali Domisili*, *Pindah Keluar*, *Meninggal Dunia*)—lengkap dengan rekapitulasi bulanan/tahunan.
 3. **Relasi Rumah Tangga (`KK`) yang Fleksibel**: Mendukung KK keluarga tetap, KK keluarga pengontrak, maupun pendatang individu (*anak kos*) yang hanya melapor menggunakan KTP tanpa membawa KK.
 4. **Mesin Filter SQL & Cetak Dokumen Resmi (A4/F4 + Excel + Multi-Template `.docx`)**: Bebas dari seluruh cacat aplikasi lama, cepat hingga puluhan ribu warga, dan menghasilkan cetakan sekelas dokumen kelurahan/desa.
+5. **Modul Opsional Distribusi SPPT PBB Multi-Tahun**: Pencatatan penyaluran fisik lembar SPPT PBB tahunan yang terintegrasi dengan data warga/kontak WhatsApp, mendukung riwayat lintas tahun, pengelompokan per penerima, serta pemecahan NOP (*soft-archive*) tanpa mengganggu kerapian 4 tab navigasi utama.
 
 ---
 
@@ -79,6 +80,8 @@ flowchart TD
 
     T1 -->|"Klik Kartu Statistik / Usia / Anomali Data"| T2
     T1 -->|"Klik Kartu KK / Ringkasan Mutasi"| T3
+    T1 -->|"Klik Kartu Progres PBB (Jika Aktif)"| PbbCenter["Modul Distribusi SPPT PBB (Opsional)\n(Multi-Tahun, Grup Penerima, Split NOP, Excel/PDF)"]
+    T4 -->|"Toggle Aktif/Nonaktif & Menu PBB"| PbbCenter
 
     T2 --> DetailWarga["Detail Warga\n(Biodata, Status Domisili, Mutasi, Buat Surat .docx, Chat WA, Cetak)"]
     T2 --> FormWarga["Input Warga\n(Pendataan Awal / Kelahiran / Pendatang Masuk / Import Excel)"]
@@ -87,6 +90,9 @@ flowchart TD
     T3 --> DetailKK["Detail KK\n(Alamat, Silsilah, +Anggota, Pecah KK, Pindah 1 KK, Cetak KK)"]
     T3 --> BukuMutasi["Buku Mutasi Penduduk\n(Filter Bulan/Tahun: Lahir, Masuk, Keluar, Wafat -> Cetak)"]
     T3 --> ReportCenter
+
+    PbbCenter --> DetailPbb["Detail & Form Objek PBB\n(NOP 18 Digit, Tautan Warga, Split NOP, Riwayat Tahun)"]
+    PbbCenter --> ReportCenter
 ```
 
 ---
@@ -161,13 +167,15 @@ flowchart TD
   - *Bottom Sheet Filter* menggunakan *Draft State* dengan tombol live **`Tampilkan (N Warga)`** dan barisan *Active Filter Chips* yang mudah dihapus satu ketuk.
 
 ### 4.6 Pusat Cetak PDF (A4 & F4/Folio), Export Excel & Register Surat `.docx`
-- **FR-16 Enam Jenis Laporan Cetak PDF Vektor & Export Excel (`.xlsx`)**:
+- **FR-16 Delapan Jenis Laporan Cetak PDF Vektor & Export Excel (`.xlsx`)**:
   1. **Laporan Rekapitulasi Statistik Demografi (*Buku Rekapitulasi Jumlah Penduduk*)**: Mencetak tabel ringkasan angka per RT/RW, kelompok usia L/P, pendidikan, pekerjaan, agama, dan mutasi dalam 1–2 halaman resmi **tanpa mengekspos NIK/nama pribadi warga**.
   2. **Laporan Daftar Warga / Buku Induk / Buku Penduduk Sementara** (sesuai filter aktif).
   3. **Laporan Rekapitulasi Kartu Keluarga** (grup per KK dengan anti-*orphan header*).
   4. **Laporan Buku Mutasi Penduduk Bulanan/Tahunan** (format penambahan & pengurangan penduduk).
   5. **Laporan Buku Register Surat Keluar** (rekap surat pengantar/keterangan yang telah diterbitkan).
   6. **Lembar Biodata Warga / Kartu Keluarga Satuan**.
+  7. **Daftar Distribusi SPPT PBB Tahunan** (format grup per Penerima atau daftar seluruh NOP, dilengkapi kolom status & tanda terima fisik).
+  8. **Rekapitulasi Progres & Daftar SPPT Belum Dibagikan / Bermasalah** (per Tahun Pajak & RT/RW untuk tindak lanjut lapangan).
 - **FR-17 Kontrol Tata Letak Cetak & Mode Privasi (Sensor NIK/KK)**:
   - Kertas **A4** & **F4 / Folio**, orientasi Otomatis/Portrait/Landscape, **Preset Kolom Proporsional** + Custom Kolom, Kop Wilayah, sub-judul konteks filter otomatis, nomor halaman `Hal. X dari Y`, blok tanda tangan opsional, dan **Live PDF Preview** asli.
   - **Toggle "Samarkan NIK & No. KK"**: Sakelar 1-klik di layar cetak PDF & export Excel untuk menyensor bagian tengah nomor identitas (`320112******0001`) saat daftar warga akan dibagikan ke grup publik/WhatsApp warga.
@@ -185,14 +193,42 @@ flowchart TD
   1. **Enkripsi Database Lokal (*At-Rest*)**: File database SQLite dienkripsi penuh menggunakan **SQLCipher (AES-256)** dengan kunci acak 256-bit yang dikelola otomatis di dalam *Android Keystore / iOS Keychain* serta mematikan auto-backup cloud OS (`android:allowBackup="false"`). Pengguna tidak dibebani ketik password panjang setiap membuka aplikasi, namun file database aman walau disalin paksa dari perangkat.
   2. **Enkripsi File Backup Eksternal (`.anduk`)**: Saat mengekspor file backup `.anduk` (untuk disimpan ke Google Drive atau dikirim lewat WhatsApp), arsip dienkripsi menggunakan **AES-256-GCM berbasis Password Backup** pilihan pengguna sehingga kebal terhadap kebocoran file di luar perangkat.
 - **FR-21 Bundel Backup `.anduk` & Auto-Snapshot**:
-  - Memuat seluruh database, konfigurasi wilayah/usia, **beserta seluruh file template `.docx`** dan checksum integritas data.
+  - Memuat seluruh database (termasuk master objek PBB & riwayat SPPT tahunan), konfigurasi wilayah/usia/modul, **beserta seluruh file template `.docx`** dan checksum integritas data.
   - Menyimpan *rolling snapshot* lokal terenkripsi tepat sebelum operasi hapus massal atau timpa backup (*Undo Safety Net*).
 - **FR-22 Utilitas Tambahan Sementara — Import Backup Aplikasi Lama**:
-  - Menu khusus di bagian paling bawah Manajemen Data (*"Migrasi dari K-Database Lama (.json)"*) untuk mengonversi file backup JSON lama satu arah ke struktur baru `Anduk`.
+  - Menu khusus di bagian paling bawah Manajemen Data (*"Migrasi dari K-Database Lama (.json)"*) untuk mengonversi file backup JSON lama satu arah ke struktur baru `Anduk`, termasuk **impor otomatis data `surat_pajak`** lama ke tabel `objek_pbb` & `sppt_tahunan` tahun berjalan.
 - **FR-23 Cek Pembaruan Aplikasi via GitHub Releases & Rilis Otomatis CI/CD**:
   - Mengecek rilis terbaru dari *GitHub Releases API* repositori resmi baik secara **Manual** (tombol *"Cek Update"* di Pengaturan) maupun **Otomatis Hemat** di latar belakang (maksimal 1× per 24 jam; gagal diam-diam tanpa pesan error bila sedang *offline*).
   - Menampilkan dialog/sheet **Catatan Rilis (*Changelog*)**, versi baru, ukuran file, opsi *"Lewati Versi Ini"*, serta tombol **Unduh Pembaruan (`.apk`)** yang memilih aset APK sesuai arsitektur perangkat (`arm64-v8a` / `armeabi-v7a` / universal) dan membukanya lewat pengunduh resmi sistem tanpa meminta izin berbahaya `REQUEST_INSTALL_PACKAGES`.
   - Didukung pipeline **GitHub Actions CI/CD** yang otomatis menjalankan pengujian, menandatangani APK dengan *Signing Keystore* konsisten (agar instalasi update tidak pernah gagal *signature conflict*), mem-build *Split-per-ABI APK* berukuran ringan, dan menerbitkannya ke GitHub Releases setiap kali tag versi baru di-*push*.
+
+### 4.8 Modul Opsional Distribusi SPPT PBB (Multi-Tahun & Terintegrasi Warga)
+Dirancang berdasarkan praktik nyata pengurus RT/RW/Dusun saat menerima bundel kertas SPPT PBB dari Kelurahan/Desa setiap tahun dan memperbaiki keterbatasan aplikasi lama (seperti reset destruktif tanpa histori dan pemecahan NOP yang menghapus data induk):
+- **FR-24 Navigasi Modular Tanpa Menambah Tab Bawah**:
+  - Modul PBB dapat diaktifkan atau disembunyikan lewat sakelar di tab **Pengaturan** (tetap menjaga **4 tab navigasi bawah** lapang dan fokus pada kependudukan).
+  - Saat aktif, modul diakses melalui **Kartu Progres Distribusi PBB di Beranda** (menampilkan tahun pajak aktif & progres lembar tersalurkan) serta tautan menu di **Pengaturan**.
+- **FR-25 Master Objek Pajak (`NOP`) & Pemisahan Pemilik vs Penerima SPPT**:
+  - Menyimpan data bidang/objek pajak: `NOP` (18 digit unik, ditampilkan berformat `XX.XX.XXX.XXX.XXX-XXXX.X`), `NIB` (opsional), `Alamat Objek Pajak`, `RT` & `RW` (ternormalisasi 3 digit `001`), `Luas Tanah (m²)`, `Luas Bangunan (m²)`, `Jenis Tanah` (*Pekarangan*, *Sawah*, *Tegalan*, *Bangunan*, dll.), `Status Objek` (`aktif`, `dipecah`, `nonaktif`), serta jejak `Induk NOP`.
+  - Memisahkan secara tegas **Pemilik SPPT** (nama yang tertera di lembar pajak — sering kali masih atas nama orang tua/almarhum atau pemilik luar daerah) dari **Penerima SPPT** (orang/keluarga yang secara fisik menerima kertas SPPT di lingkungan).
+  - Mendukung tautan opsional ke data `warga` (`pemilik_warga_id` & `penerima_warga_id`) dilengkapi **Cross-Database Autocomplete** (menyarankan nama & alamat dari `warga` sekaligus `objek_pbb`), serta tetap mendukung input teks bebas bagi pemilik/penerima non-warga.
+  - **Kontak Cepat WhatsApp Pengingat SPPT**: Jika Penerima terhubung ke `warga` yang memiliki nomor telepon (atau nomor WA penerima dicatat), tersedia tombol 1-ketuk untuk mengirim pesan WhatsApp sopan berisi jumlah dan rincian NOP SPPT tahun berjalan.
+- **FR-26 Fokus Distribusi Fisik Multi-Tahun (Tanpa Pencatatan Nominal Uang Pajak)**:
+  - Pencatatan berfokus murni pada **status penyaluran fisik lembar SPPT** dengan 4 status jelas per tahun pajak:
+    1. **`Belum`**: SPPT belum diserahkan kepada penerima.
+    2. **`Dibagikan`**: SPPT telah diterima langsung oleh penerima/keluarga.
+    3. **`Dititipkan`**: SPPT dititipkan melalui tetangga/perwakilan (mencatat nama `diterima_oleh` & catatan).
+    4. **`Bermasalah`**: Penerima tidak ditemukan, pindah tanpa kabar, objek tidak dikenal, atau sengketa (mencatat `keterangan` kendala).
+  - **Riwayat Lintas Tahun & *"Buka Tahun Pajak Baru"***: Pengguna dapat berpindah tahun pajak (mis. `2025`, `2026`, `2027`) tanpa menghapus riwayat tahun-tahun sebelumnya. Fitur *"Buka Tahun Pajak Baru"* menyalin otomatis seluruh objek berstatus `aktif` ke tahun baru dengan status awal `belum` dalam satu transaksi aman.
+- **FR-27 Grup per Penerima, Ceklis Cepat 1-Ketuk & Filter Presisi**:
+  - Mendukung dua mode tampilan: **Grup per Penerima** (memudahkan pengurus saat 1 rumah menerima 2–10 lembar SPPT sekaligus) dan **Daftar Semua NOP**.
+  - **Ceklis Grup 1-Ketuk**: Menandai seluruh SPPT milik satu penerima sebagai `Dibagikan` (atau membatalkan ke `Belum`) dalam satu ketukan, sekaligus tetap menyediakan ubah status satuan (*Dibagikan / Dititipkan / Bermasalah*) per lembar NOP.
+  - Pencarian instan (`FTS5`: NOP, NIB, Alamat Objek, Nama Pemilik, Nama Penerima) yang bekerja bersamaan dengan filter *Tahun Pajak*, *Status Distribusi*, *RT/RW*, *Jenis Tanah*, dan *Status Objek*.
+- **FR-28 Pemecahan Objek Pajak (*Split NOP Soft-Archive*)**:
+  - Mendukung pemecahan 1 bidang tanah (kasus waris/jual-beli) menjadi 2 atau lebih NOP baru dalam satu alur terpandu yang mewarisi metadata alamat, RT/RW, jenis tanah, & pemilik default.
+  - NOP induk **tidak dihapus**, melainkan diarsipkan lembut (`status_objek = 'dipecah'`) dan ditautkan via `induk_nop` ke seluruh NOP anak, sehingga riwayat distribusi tahun sebelumnya tetap utuh untuk audit.
+- **FR-29 Import Excel + Unduh Template `.xlsx`, Export Excel & Cetak PDF PBB**:
+  - Menyediakan tombol **Unduh `Template_Import_PBB.xlsx`** siap pakai serta **Import Excel Toleran** (membersihkan pemisah titik/strip NOP menjadi 18 digit, validasi panjang & duplikasi NOP, normalisasi RT/RW 3 digit, pratinjau baris valid/error, dan opsi langsung mendaftarkan ke tahun pajak aktif).
+  - Terintegrasi dengan Pusat Cetak untuk **PDF Vektor (A4/F4)** dan **Export `.xlsx`** sesuai filter tahun & status aktif.
 
 ---
 
@@ -209,3 +245,4 @@ flowchart TD
 1. **Fase 1 — Core Database Terenkripsi (SQLCipher), KK–Warga & Sistem Domisili/Mutasi**: Setup Flutter + Drift SQLCipher Background Isolate, tabel `kartu_keluarga`, `warga` (Matriks KTP × Domisili), `log_mutasi`, `tags`, form pintar (Smart NIK + Auto-Link KK + Pecah/Pindah KK), dan halaman Buku Mutasi.
 2. **Fase 2 — Mesin Filter SQL, Preset Pintar & Beranda Analitik**: SQL Filter Engine + Draft Filter Sheet + Saved Presets + Beranda Statistik (Domisili vs KTP, Grafik Usia, Audit Data).
 3. **Fase 3 — Mesin Cetak PDF (A4/F4 + Sensor NIK), Excel, Register Surat `.docx`, Keamanan & CI/CD GitHub**: PDF Vector Builder + `PdfPreview`, Export/Import `.xlsx`, Multi-Template `.docx` + Auto-Nomor & Register Surat Keluar, App Lock PIN/Biometrik, Backup `.anduk` Terenkripsi AES-256-GCM, Import JSON lama, GitHub Updater, serta workflow GitHub Actions Release.
+4. **Fase 4 — Modul Opsional Distribusi SPPT PBB Multi-Tahun & Migrasi PBB Lama**: Migrasi skema SQLCipher `v1 → v2` (`objek_pbb`, `sppt_tahunan`, `pbb_fts`), `PbbDao` (grup per penerima, ceklis 1-ketuk, buka tahun baru, Split NOP *soft-archive*, autocomplete lintas tabel), Kartu Progres PBB di Beranda + toggle di Pengaturan, Import/Export/Template Excel PBB, 2 laporan PDF PBB (A4/F4), perluasan backup `.anduk`, serta pengaktifan impor `surat_pajak` pada `LegacyKDatabaseImporter`.

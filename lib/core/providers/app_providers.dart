@@ -5,10 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../database/daos/kk_dao.dart';
 import '../database/daos/mutasi_dao.dart';
+import '../database/daos/pbb_dao.dart';
 import '../database/daos/statistik_dao.dart';
 import '../database/daos/surat_dao.dart';
 import '../database/daos/tag_dao.dart';
 import '../database/daos/warga_dao.dart';
+import '../models/pbb_models.dart';
 import '../models/warga_filter_spec.dart';
 import '../services/app_lock_service.dart';
 import '../services/github_update_service.dart';
@@ -50,6 +52,10 @@ final statistikDaoProvider = Provider<StatistikDao>((ref) {
 
 final suratDaoProvider = Provider<SuratDao>((ref) {
   return ref.watch(appDatabaseProvider).suratDao;
+});
+
+final pbbDaoProvider = Provider<PbbDao>((ref) {
+  return ref.watch(appDatabaseProvider).pbbDao;
 });
 
 final appLockServiceProvider = Provider<AppLockService>((ref) {
@@ -157,3 +163,100 @@ final savedFilterPresetsProvider =
     NotifierProvider<SavedFilterPresetsNotifier, List<SavedFilterPreset>>(
   SavedFilterPresetsNotifier.new,
 );
+
+// --- Provider Modul Opsional Distribusi SPPT PBB ---
+
+class PbbModuleEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    return ref.watch(preferencesServiceProvider).loadPbbModuleEnabled();
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    state = enabled;
+    await ref.read(preferencesServiceProvider).savePbbModuleEnabled(enabled);
+  }
+}
+
+final pbbModuleEnabledProvider =
+    NotifierProvider<PbbModuleEnabledNotifier, bool>(
+  PbbModuleEnabledNotifier.new,
+);
+
+class PbbActiveYearNotifier extends Notifier<int> {
+  @override
+  int build() {
+    return ref.watch(preferencesServiceProvider).loadPbbActiveYear();
+  }
+
+  Future<void> setYear(int year) async {
+    state = year;
+    await ref.read(preferencesServiceProvider).savePbbActiveYear(year);
+  }
+}
+
+final pbbActiveYearProvider = NotifierProvider<PbbActiveYearNotifier, int>(
+  PbbActiveYearNotifier.new,
+);
+
+final pbbAvailableYearsProvider = StreamProvider<List<int>>((ref) {
+  return ref.watch(pbbDaoProvider).watchAvailableYears();
+});
+
+final pbbSummaryProvider = StreamProvider<PbbSummaryDto>((ref) {
+  final tahun = ref.watch(pbbActiveYearProvider);
+  return ref.watch(pbbDaoProvider).watchPbbSummary(tahun);
+});
+
+class PbbFilterSpecNotifier extends Notifier<PbbFilterSpec> {
+  @override
+  PbbFilterSpec build() {
+    final tahun = ref.watch(pbbActiveYearProvider);
+    return PbbFilterSpec(tahunPajak: tahun);
+  }
+
+  void setSearch(String query) {
+    state = state.copyWith(searchQuery: query);
+  }
+
+  void setStatus(PbbStatusDistribusi? status) {
+    state = status == null
+        ? state.copyWith(clearStatusDistribusi: true)
+        : state.copyWith(statusDistribusi: status);
+  }
+
+  void applySpec(PbbFilterSpec spec) {
+    state = spec;
+  }
+
+  void resetFilters() {
+    state = PbbFilterSpec(tahunPajak: state.tahunPajak);
+  }
+}
+
+final pbbFilterSpecProvider =
+    NotifierProvider<PbbFilterSpecNotifier, PbbFilterSpec>(
+  PbbFilterSpecNotifier.new,
+);
+
+class PbbViewModeNotifier extends Notifier<PbbViewMode> {
+  @override
+  PbbViewMode build() => PbbViewMode.perPenerima;
+
+  void setMode(PbbViewMode mode) => state = mode;
+}
+
+final pbbViewModeProvider =
+    NotifierProvider<PbbViewModeNotifier, PbbViewMode>(
+  PbbViewModeNotifier.new,
+);
+
+final pbbGroupedListProvider = StreamProvider<List<PbbPenerimaGroup>>((ref) {
+  final spec = ref.watch(pbbFilterSpecProvider);
+  return ref.watch(pbbDaoProvider).watchSpptGroupedByPenerima(spec);
+});
+
+final pbbFlatListProvider = StreamProvider<List<SpptDetailItem>>((ref) {
+  final spec = ref.watch(pbbFilterSpecProvider);
+  return ref.watch(pbbDaoProvider).watchFilteredSppt(spec);
+});

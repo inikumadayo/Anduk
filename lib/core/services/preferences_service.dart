@@ -110,6 +110,8 @@ class PreferencesService {
   static const _kGithubRepo = 'anduk_github_repo_v1';
   static const _kLastUpdateCheck = 'anduk_last_update_check_v1';
   static const _kSkippedUpdateVersion = 'anduk_skipped_update_version_v1';
+  static const _kPbbModuleEnabled = 'anduk_pbb_module_enabled_v1';
+  static const _kPbbActiveYear = 'anduk_pbb_active_year_v1';
 
   ProfilWilayah loadProfilWilayah() {
     final raw = _prefs.getString(_kProfilWilayah);
@@ -246,5 +248,18 @@ class PreferencesService {
     } else {
       await _prefs.setString(_kSkippedUpdateVersion, version.trim());
     }
+  }
+
+  /// Toggle visibilitas Modul Opsional Distribusi SPPT PBB (default aktif).
+  bool loadPbbModuleEnabled() => _prefs.getBool(_kPbbModuleEnabled) ?? true;
+
+  Future<void> savePbbModuleEnabled(bool enabled) async {
+    await _prefs.setBool(_kPbbModuleEnabled, enabled);
+  }
+
+  int loadPbbActiveYear() => _prefs.getInt(_kPbbActiveYear) ?? DateTime.now().year;
+
+  Future<void> savePbbActiveYear(int year) async {
+    await _prefs.setInt(_kPbbActiveYear, year);
   }
 }

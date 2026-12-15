@@ -4,8 +4,10 @@ import 'package:drift/drift.dart';
 
 import '../constants/dukcapil_constants.dart';
 import '../database/app_database.dart';
+import '../models/pbb_models.dart';
 import '../utils/data_normalizer.dart';
 import '../utils/nik_parser.dart';
+import '../utils/nop_formatter.dart';
 
 class LegacyImportResult {
   const LegacyImportResult({
@@ -14,6 +16,8 @@ class LegacyImportResult {
     required this.mutasiImported,
     required this.tagsImported,
     required this.skippedCount,
+    this.pbbImported = 0,
+    this.pbbSkipped = 0,
   });
 
   final int kkImported;
@@ -21,16 +25,19 @@ class LegacyImportResult {
   final int mutasiImported;
   final int tagsImported;
   final int skippedCount;
+  final int pbbImported;
+  final int pbbSkipped;
 }
 
 /// Utilitas tambahan sementara untuk migrasi satu arah dari file backup `.json`
-/// aplikasi React Native lama (`K-Database`). Data `pajak` / PBB diabaikan sepenuhnya.
+/// aplikasi React Native lama (`K-Database`), termasuk data `surat_pajak` (PBB).
 class LegacyKDatabaseImporter {
   LegacyKDatabaseImporter._();
 
   static Future<LegacyImportResult> importJsonString({
     required AppDatabase db,
     required String jsonContent,
+    int? targetPbbYear,
   }) async {
     final decoded = jsonDecode(jsonContent);
     if (decoded is! Map<String, dynamic>) {
@@ -44,12 +51,21 @@ class LegacyKDatabaseImporter {
 
     final rawWargaList = _extractList(root, ['warga', 'residents', 'penduduk']);
     final rawTagsList = _extractList(root, ['tags', 'master_tags']);
+    final rawPajakList = _extractList(root, [
+      'surat_pajak',
+      'suratPajak',
+      'pajak',
+      'pbb',
+    ]);
 
     var kkCount = 0;
     var wargaCount = 0;
     var mutasiCount = 0;
     var tagsCount = 0;
     var skippedCount = 0;
+    var pbbImported = 0;
+    var pbbSkipped = 0;
+    final pbbYear = targetPbbYear ?? DateTime.now().year;
 
     await db.transaction(() async {
       final tagIdByOldKey = <String, int>{};
@@ -288,6 +304,123 @@ class LegacyKDatabaseImporter {
           }
         }
       }
+
+      // 3. Impor data `surat_pajak` (PBB) lama ke `objek_pbb` + `sppt_tahunan`
+      if (rawPajakList.isNotEmpty) {
+        // Bangun indeks nama warga aktif untuk tautan otomatis yang aman (hanya bila unik)
+        final aktifWarga = await (db.select(db.wargaTable)
+              ..where((w) => w.statusAktif.equals(StatusAktif.aktif)))
+            .get();
+        final uniqueWargaByName = <String, int?>{};
+        for (final w in aktifWarga) {
+          final key = w.nama.trim().toLowerCase();
+          if (key.isEmpty) continue;
+          if (!uniqueWargaByName.containsKey(key)) {
+            uniqueWargaByName[key] = w.id;
+          } else {
+            // Nama ganda: tandai null agar tidak salah menautkan
+            uniqueWargaByName[key] = null;
+          }
+        }
+
+        final todayIso = DataNormalizer.toIsoDate(DateTime.now());
+
+        for (final p in rawPajakList) {
+          final cleanNop = NopFormatter.clean(_str(p, ['nop']));
+          if (cleanNop.length != 18) {
+            pbbSkipped++;
+            continue;
+          }
+
+          final existingObj = await db.pbbDao.findObjekByNop(cleanNop);
+          if (existingObj != null) {
+            pbbSkipped++;
+            continue;
+          }
+
+          final namaPemilik = DataNormalizer.toTitleCase(
+            _str(p, ['nama_pemilik', 'namaPemilik', 'pemilik']),
+          );
+          final namaPenerima = DataNormalizer.toTitleCase(
+            _str(p, ['nama_penerima', 'namaPenerima', 'penerima']),
+          );
+          final pemilikWargaId = namaPemilik.isEmpty
+              ? null
+              : uniqueWargaByName[namaPemilik.toLowerCase()];
+          final penerimaWargaId = namaPenerima.isEmpty
+              ? null
+              : uniqueWargaByName[namaPenerima.toLowerCase()];
+
+          final alamatObjek = _str(
+            p,
+            ['alamat_objek_pajak', 'alamatObjekPajak', 'alamat_objek', 'alamat'],
+          );
+          final rt = DataNormalizer.normalizeRtRw(
+            _str(p, ['rt', 'rt_objek']),
+          );
+          final rw = DataNormalizer.normalizeRtRw(
+            _str(p, ['rw', 'rw_objek']),
+          );
+          final luasTanah = _num(p, ['luas_tanah', 'luasTanah']);
+          final luasBangunan = _num(p, ['luas_bangunan', 'luasBangunan']);
+          final jenisTanah = NopFormatter.normalizeJenisTanah(
+            _str(p, ['status', 'jenis_tanah', 'jenisTanah']),
+          );
+          final penjelas = _str(p, ['penjelas', 'catatan', 'keterangan']);
+
+          final rawDibagikan = p['is_dibagikan'] ?? p['isDibagikan'];
+          final isDibagikan = rawDibagikan == true ||
+              rawDibagikan == 1 ||
+              rawDibagikan?.toString().trim() == '1' ||
+              rawDibagikan?.toString().toLowerCase() == 'true';
+
+          final objekId = await db.into(db.objekPbbTable).insert(
+                ObjekPbbTableCompanion.insert(
+                  nop: cleanNop,
+                  nib: Value(_str(p, ['nib'])),
+                  alamatObjek: Value(alamatObjek),
+                  rt: Value(rt),
+                  rw: Value(rw),
+                  luasTanah: Value(luasTanah),
+                  luasBangunan: Value(luasBangunan),
+                  jenisTanah: Value(jenisTanah),
+                  pemilikWargaId: Value(pemilikWargaId),
+                  namaPemilik: Value(namaPemilik),
+                  alamatPemilik: Value(
+                    _str(p, ['alamat_pemilik', 'alamatPemilik']),
+                  ),
+                  penerimaWargaId: Value(penerimaWargaId),
+                  namaPenerima: Value(namaPenerima),
+                  alamatPenerima: Value(
+                    _str(p, ['alamat_penerima', 'alamatPenerima']),
+                  ),
+                  noTeleponPenerima: Value(
+                    DataNormalizer.normalizePhone(
+                      _str(p, ['no_telepon_penerima', 'no_hp', 'telepon']),
+                    ),
+                  ),
+                  statusObjek: const Value('aktif'),
+                  catatan: Value(penjelas),
+                ),
+              );
+
+          await db.into(db.spptTahunanTable).insert(
+                SpptTahunanTableCompanion.insert(
+                  objekId: objekId,
+                  tahunPajak: pbbYear,
+                  statusDistribusi: Value(
+                    isDibagikan
+                        ? PbbStatusDistribusi.dibagikan.dbValue
+                        : PbbStatusDistribusi.belum.dbValue,
+                  ),
+                  tanggalDibagikan: Value(isDibagikan ? todayIso : null),
+                  keterangan: Value(penjelas),
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+          pbbImported++;
+        }
+      }
     });
 
     return LegacyImportResult(
@@ -296,6 +429,8 @@ class LegacyKDatabaseImporter {
       mutasiImported: mutasiCount,
       tagsImported: tagsCount,
       skippedCount: skippedCount,
+      pbbImported: pbbImported,
+      pbbSkipped: pbbSkipped,
     );
   }
 
@@ -323,6 +458,18 @@ class LegacyKDatabaseImporter {
   }
 
   static String? _nullIfEmpty(String s) => s.trim().isEmpty ? null : s.trim();
+
+  static double _num(Map<String, dynamic> map, List<String> keys) {
+    for (final k in keys) {
+      final v = map[k];
+      if (v is num) return v.toDouble();
+      if (v != null) {
+        final parsed = double.tryParse(v.toString().replaceAll(',', '.').trim());
+        if (parsed != null) return parsed;
+      }
+    }
+    return 0;
+  }
 
   static String? _normalizeDate(String raw) {
     final s = raw.trim();

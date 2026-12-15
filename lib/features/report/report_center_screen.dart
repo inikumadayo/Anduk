@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/database/daos/statistik_dao.dart';
+import '../../core/models/pbb_models.dart';
 import '../../core/models/report_models.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/excel_service.dart';
@@ -136,6 +137,32 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
           profil: profil,
           options: opts,
         );
+      case ReportType.distribusiPbb:
+        final spec = ref.read(pbbFilterSpecProvider);
+        final items = await ref.read(pbbDaoProvider).getFilteredSpptOnce(spec);
+        return PdfReportService.buildDistribusiPbbReport(
+          items: items,
+          tahunPajak: spec.tahunPajak,
+          profil: profil,
+          options: opts.copyWith(
+            subtitleContext: spec.statusDistribusi != null
+                ? 'Filter Status: ${spec.statusDistribusi!.label}'
+                : '',
+          ),
+        );
+      case ReportType.rekapPbb:
+        final year = ref.read(pbbActiveYearProvider);
+        final items = await ref
+            .read(pbbDaoProvider)
+            .getFilteredSpptOnce(PbbFilterSpec(tahunPajak: year));
+        final summary =
+            await ref.read(pbbDaoProvider).watchPbbSummary(year).first;
+        return PdfReportService.buildRekapPbbReport(
+          items: items,
+          summary: summary,
+          profil: profil,
+          options: opts,
+        );
     }
   }
 
@@ -191,6 +218,15 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
           maskSensitiveIds: mask,
         );
         filename = 'Anduk_Register_Surat_$dateStr.xlsx';
+      } else if (_type == ReportType.distribusiPbb ||
+          _type == ReportType.rekapPbb) {
+        final spec = ref.read(pbbFilterSpecProvider);
+        final items = await ref.read(pbbDaoProvider).getFilteredSpptOnce(spec);
+        bytes = await ExcelService.exportPbbBytes(
+          items: items,
+          tahunPajak: spec.tahunPajak,
+        );
+        filename = 'Anduk_PBB_${spec.tahunPajak}_$dateStr.xlsx';
       } else {
         final spec = ref.read(wargaFilterSpecProvider);
         final rows = await ref
@@ -232,8 +268,75 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
 
+    final isPbbMode =
+        _type == ReportType.distribusiPbb || _type == ReportType.rekapPbb;
+
     setState(() => _busy = true);
     try {
+      if (isPbbMode) {
+        final activeYear = ref.read(pbbActiveYearProvider);
+        final preview = await ExcelService.parseExcelPbbBytes(bytes);
+        if (!mounted) return;
+        setState(() => _busy = false);
+
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('Pratinjau Import Excel PBB ($activeYear)'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Baris valid siap impor: ${preview.validRows.length} SPPT'),
+                  if (preview.skippedReasons.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Dilewati (${preview.skippedReasons.length}):',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    ...preview.skippedReasons.take(5).map(
+                          (r) => Text('• $r', style: const TextStyle(fontSize: 12)),
+                        ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: preview.validRows.isEmpty
+                    ? null
+                    : () => Navigator.of(ctx).pop(true),
+                child: const Text('Impor Sekarang'),
+              ),
+            ],
+          ),
+        );
+
+        if (proceed == true) {
+          final res = await ExcelService.commitPbbImportToDatabase(
+            db: ref.read(appDatabaseProvider),
+            rows: preview.validRows,
+            tahunPajak: activeYear,
+          );
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Import PBB selesai: ${res.inserted} baru, ${res.updated} diperbarui.',
+                ),
+              ),
+            );
+          }
+        }
+        return;
+      }
+
       final preview = await ExcelService.parseExcelWargaBytes(bytes);
       if (!mounted) return;
       setState(() => _busy = false);
@@ -358,6 +461,20 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
                     value: ReportType.registerSurat,
                     child: Text(
                       'Buku Register Surat Keluar',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: ReportType.distribusiPbb,
+                    child: Text(
+                      'Daftar Distribusi SPPT PBB (Grup Penerima)',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: ReportType.rekapPbb,
+                    child: Text(
+                      'Rekapitulasi Progres & SPPT Belum Bagikan',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -615,6 +732,8 @@ String _reportLabel(ReportType t) {
     ReportType.bukuMutasi => 'Buku Mutasi Penduduk',
     ReportType.registerSurat => 'Register Surat Keluar',
     ReportType.biodataSatuan => 'Biodata Penduduk',
+    ReportType.distribusiPbb => 'Daftar Distribusi SPPT PBB',
+    ReportType.rekapPbb => 'Rekapitulasi SPPT PBB',
   };
 }
 

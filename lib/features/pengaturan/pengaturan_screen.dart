@@ -17,6 +17,8 @@ class PengaturanScreen extends ConsumerWidget {
     final c = context.cozy;
     final profil = ref.watch(profilWilayahProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final pbbEnabled = ref.watch(pbbModuleEnabledProvider);
+    final pbbYear = ref.watch(pbbActiveYearProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -109,6 +111,35 @@ class PengaturanScreen extends ConsumerWidget {
                   subtitle: 'Auto-nomor surat pengantar & arsip surat keluar',
                   onTap: () => context.push('/surat'),
                 ),
+                SwitchListTile.adaptive(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 4,
+                  ),
+                  title: Text(
+                    'Modul Distribusi SPPT PBB',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  subtitle: Text(
+                    'Tampilkan kartu progres PBB di Beranda (4 tab bawah tetap lapang)',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  value: pbbEnabled,
+                  onChanged: (v) {
+                    ref.read(pbbModuleEnabledProvider.notifier).setEnabled(v);
+                  },
+                ),
+                if (pbbEnabled)
+                  CozyActionTile(
+                    icon: Icons.receipt_long_outlined,
+                    iconBg: c.sageSoft,
+                    iconColor: c.sage,
+                    title: 'Distribusi SPPT PBB',
+                    subtitle: 'Kelola NOP, ceklis per penerima, & Split NOP',
+                    badgeText: '$pbbYear',
+                    badgeTone: BadgeTone.success,
+                    onTap: () => context.push('/pbb'),
+                  ),
               ],
             ),
 

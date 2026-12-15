@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/database/daos/warga_dao.dart';
+import '../../core/models/pbb_models.dart';
 import '../../core/models/warga_filter_spec.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/preferences_service.dart';
@@ -24,6 +25,11 @@ class BerandaScreen extends ConsumerWidget {
     final scope = ref.watch(berandaScopeProvider);
     final summaryAsync = ref.watch(berandaSummaryProvider);
     final summary = summaryAsync.value ?? BerandaSummaryDto.empty;
+    final pbbEnabled = ref.watch(pbbModuleEnabledProvider);
+    final pbbYear = ref.watch(pbbActiveYearProvider);
+    final pbbSummary = pbbEnabled
+        ? (ref.watch(pbbSummaryProvider).value ?? PbbSummaryDto.empty(pbbYear))
+        : null;
 
     return Scaffold(
       body: SafeArea(
@@ -107,6 +113,15 @@ class BerandaScreen extends ConsumerWidget {
                     },
                   ),
                 ],
+              ),
+            ],
+
+            // Kartu Progres Distribusi SPPT PBB (muncul kondisional jika modul PBB aktif)
+            if (pbbEnabled && pbbSummary != null) ...[
+              const SizedBox(height: 16),
+              _PbbBerandaCard(
+                summary: pbbSummary,
+                onTap: () => context.push('/pbb'),
               ),
             ],
 
@@ -454,6 +469,123 @@ class _LegendDot extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PbbBerandaCard extends StatelessWidget {
+  const _PbbBerandaCard({
+    required this.summary,
+    required this.onTap,
+  });
+
+  final PbbSummaryDto summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cozy;
+    final total = summary.totalSppt;
+    final dibagikanFlex = total > 0 ? summary.dibagikan : 0;
+    final dititipkanFlex = total > 0 ? summary.dititipkan : 0;
+    final sisaFlex =
+        total > 0 ? (total - summary.dibagikan - summary.dititipkan).clamp(0, total) : 1;
+
+    return CozyGroupedCard(
+      showDividers: false,
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: c.sageSoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.receipt_long_outlined,
+                        size: 20,
+                        color: c.sage,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Distribusi SPPT PBB',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            total == 0
+                                ? 'Belum ada SPPT tahun ${summary.tahunPajak}'
+                                : '${summary.tersalurkan} / $total tersalurkan · ${summary.belum} belum',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SingleLineBadge(
+                      label: '${summary.tahunPajak}',
+                      tone: BadgeTone.neutral,
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: c.textTertiary,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: SizedBox(
+                    height: 6,
+                    child: total == 0
+                        ? Container(color: c.subtle)
+                        : Row(
+                            children: [
+                              if (dibagikanFlex > 0)
+                                Flexible(
+                                  flex: dibagikanFlex,
+                                  child: Container(color: c.sage),
+                                ),
+                              if (dititipkanFlex > 0)
+                                Flexible(
+                                  flex: dititipkanFlex,
+                                  child: Container(color: c.ochre),
+                                ),
+                              if (sisaFlex > 0)
+                                Flexible(
+                                  flex: sisaFlex,
+                                  child: Container(color: c.subtle),
+                                ),
+                            ],
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

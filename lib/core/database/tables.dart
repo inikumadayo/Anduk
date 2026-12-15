@@ -248,3 +248,87 @@ class LogSuratTable extends Table {
   TextColumn get createdAt =>
       text().named('created_at').withDefault(const CustomExpression<String>('CURRENT_TIMESTAMP'))();
 }
+
+/// 9. Tabel Master Objek Pajak PBB (Skema v2 — Modul Opsional Distribusi SPPT).
+@DataClassName('ObjekPbbRow')
+class ObjekPbbTable extends Table {
+  @override
+  String get tableName => 'objek_pbb';
+
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get nop => text().unique().withLength(min: 18, max: 18)();
+  TextColumn get nib => text().withDefault(const Constant(''))();
+  TextColumn get alamatObjek =>
+      text().named('alamat_objek').withDefault(const Constant(''))();
+  TextColumn get rt => text().withDefault(const Constant(''))();
+  TextColumn get rw => text().withDefault(const Constant(''))();
+  RealColumn get luasTanah =>
+      real().named('luas_tanah').withDefault(const Constant(0.0))();
+  RealColumn get luasBangunan =>
+      real().named('luas_bangunan').withDefault(const Constant(0.0))();
+  TextColumn get jenisTanah =>
+      text().named('jenis_tanah').withDefault(const Constant('Pekarangan'))();
+
+  IntColumn get pemilikWargaId => integer()
+      .named('pemilik_warga_id')
+      .nullable()
+      .customConstraint('NULL REFERENCES warga(id) ON DELETE SET NULL')();
+  TextColumn get namaPemilik =>
+      text().named('nama_pemilik').withDefault(const Constant(''))();
+  TextColumn get alamatPemilik =>
+      text().named('alamat_pemilik').withDefault(const Constant(''))();
+
+  IntColumn get penerimaWargaId => integer()
+      .named('penerima_warga_id')
+      .nullable()
+      .customConstraint('NULL REFERENCES warga(id) ON DELETE SET NULL')();
+  TextColumn get namaPenerima =>
+      text().named('nama_penerima').withDefault(const Constant(''))();
+  TextColumn get alamatPenerima =>
+      text().named('alamat_penerima').withDefault(const Constant(''))();
+  TextColumn get noTeleponPenerima =>
+      text().named('no_telepon_penerima').withDefault(const Constant(''))();
+
+  TextColumn get statusObjek =>
+      text().named('status_objek').withDefault(const Constant('aktif'))();
+  TextColumn get indukNop => text().named('induk_nop').nullable()();
+  TextColumn get catatan => text().withDefault(const Constant(''))();
+  TextColumn get createdAt =>
+      text().named('created_at').withDefault(const CustomExpression<String>('CURRENT_TIMESTAMP'))();
+  TextColumn get updatedAt =>
+      text().named('updated_at').withDefault(const CustomExpression<String>('CURRENT_TIMESTAMP'))();
+
+  @override
+  List<String> get customConstraints => [
+        "CHECK (length(nop) = 18)",
+        "CHECK (status_objek IN ('aktif', 'dipecah', 'nonaktif'))",
+      ];
+}
+
+/// 10. Tabel Riwayat Distribusi SPPT PBB Multi-Tahun (Skema v2).
+@DataClassName('SpptTahunanRow')
+class SpptTahunanTable extends Table {
+  @override
+  String get tableName => 'sppt_tahunan';
+
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get objekId => integer()
+      .named('objek_id')
+      .customConstraint('NOT NULL REFERENCES objek_pbb(id) ON DELETE CASCADE')();
+  IntColumn get tahunPajak => integer().named('tahun_pajak')();
+  TextColumn get statusDistribusi =>
+      text().named('status_distribusi').withDefault(const Constant('belum'))();
+  TextColumn get tanggalDibagikan =>
+      text().named('tanggal_dibagikan').nullable()();
+  TextColumn get diterimaOleh =>
+      text().named('diterima_oleh').withDefault(const Constant(''))();
+  TextColumn get keterangan => text().withDefault(const Constant(''))();
+  TextColumn get updatedAt =>
+      text().named('updated_at').withDefault(const CustomExpression<String>('CURRENT_TIMESTAMP'))();
+
+  @override
+  List<String> get customConstraints => [
+        "CHECK (status_distribusi IN ('belum', 'dibagikan', 'dititipkan', 'bermasalah'))",
+        "UNIQUE (objek_id, tahun_pajak)",
+      ];
+}

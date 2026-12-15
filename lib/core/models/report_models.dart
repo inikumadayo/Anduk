@@ -13,7 +13,7 @@ enum ReportOrientation {
   landscape,
 }
 
-/// Enam jenis laporan cetak vektor PDF sesuai PRD FR-16.
+/// Delapan jenis laporan cetak vektor PDF sesuai PRD FR-16 (termasuk 2 laporan PBB).
 enum ReportType {
   rekapStatistik,
   daftarWarga,
@@ -21,6 +21,8 @@ enum ReportType {
   bukuMutasi,
   registerSurat,
   biodataSatuan,
+  distribusiPbb,
+  rekapPbb,
 }
 
 /// Kolom yang dapat dipilih pada laporan Daftar Warga / Buku Induk.
