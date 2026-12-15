@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -15,14 +14,13 @@ import '../../core/models/report_models.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/excel_service.dart';
 import '../../core/services/pdf_report_service.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_dropdown_field.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
 import '../warga/warga_list_providers.dart';
 
-/// Pusat Cetak PDF Vektor (A4 / F4 + Toggle Samarkan NIK/KK) & Export/Import Excel.
+/// Pusat Cetak PDF Vektor (A4 / F4 + Toggle Samarkan NIK/KK) & Export Excel.
 class ReportCenterScreen extends ConsumerStatefulWidget {
   const ReportCenterScreen({
     super.key,
@@ -261,162 +259,10 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
     }
   }
 
-  Future<void> _importExcel() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: ['xlsx'],
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-
-    final isPbbMode =
-        _type == ReportType.distribusiPbb || _type == ReportType.rekapPbb;
-
-    setState(() => _busy = true);
-    try {
-      if (isPbbMode) {
-        final activeYear = ref.read(pbbActiveYearProvider);
-        final preview = await ExcelService.parseExcelPbbBytes(bytes);
-        if (!mounted) return;
-        setState(() => _busy = false);
-
-        final proceed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text('Pratinjau Import Excel PBB ($activeYear)'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Baris valid siap impor: ${preview.validRows.length} SPPT'),
-                  if (preview.skippedReasons.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Dilewati (${preview.skippedReasons.length}):',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    ...preview.skippedReasons.take(5).map(
-                          (r) => Text('• $r', style: const TextStyle(fontSize: 12)),
-                        ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: preview.validRows.isEmpty
-                    ? null
-                    : () => Navigator.of(ctx).pop(true),
-                child: const Text('Impor Sekarang'),
-              ),
-            ],
-          ),
-        );
-
-        if (proceed == true) {
-          final res = await ExcelService.commitPbbImportToDatabase(
-            db: ref.read(appDatabaseProvider),
-            rows: preview.validRows,
-            tahunPajak: activeYear,
-          );
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Import PBB selesai: ${res.inserted} baru, ${res.updated} diperbarui.',
-                ),
-              ),
-            );
-          }
-        }
-        return;
-      }
-
-      final preview = await ExcelService.parseExcelWargaBytes(bytes);
-      if (!mounted) return;
-      setState(() => _busy = false);
-
-      final proceed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Pratinjau Import Excel'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Baris valid siap impor: ${preview.validRows.length} warga'),
-                if (preview.skippedReasons.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Dilewati (${preview.skippedReasons.length}):',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 4),
-                  ...preview.skippedReasons.take(5).map(
-                        (r) => Text('• $r', style: const TextStyle(fontSize: 12)),
-                      ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: preview.validRows.isEmpty
-                  ? null
-                  : () => Navigator.of(ctx).pop(true),
-              child: const Text('Impor Sekarang'),
-            ),
-          ],
-        ),
-      );
-
-      if (proceed == true) {
-        final profil = ref.read(profilWilayahProvider);
-        final res = await ExcelService.commitImportToDatabase(
-          db: ref.read(appDatabaseProvider),
-          rows: preview.validRows,
-          defaultKelurahan: profil.defaultKelurahan,
-          defaultKecamatan: profil.defaultKecamatan,
-          defaultKabupaten: profil.defaultKabupaten,
-          defaultProvinsi: profil.defaultProvinsi,
-        );
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Import selesai: ${res.inserted} baru, ${res.updated} diperbarui.',
-              ),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membaca file Excel: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final c = context.cozy;
     return Scaffold(
-      appBar: AppBar(title: const Text('Cetak PDF & Excel')),
+      appBar: AppBar(title: const Text('Cetak PDF & Export Excel')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
         children: [
@@ -656,28 +502,10 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
             label: Text(_busy ? 'Menyiapkan...' : 'Pratinjau & Cetak PDF'),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _exportExcel,
-                  icon: const Icon(Icons.table_view_outlined, size: 18),
-                  label: const Text('Export .xlsx'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _importExcel,
-                  icon: Icon(
-                    Icons.file_upload_outlined,
-                    size: 18,
-                    color: c.accent,
-                  ),
-                  label: const Text('Import .xlsx'),
-                ),
-              ),
-            ],
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _exportExcel,
+            icon: const Icon(Icons.table_view_outlined, size: 18),
+            label: const Text('Export ke Excel (.xlsx)'),
           ),
         ],
       ),

@@ -146,8 +146,8 @@ class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
                   icon: Icons.picture_as_pdf_outlined,
                   iconBg: c.accentSoft,
                   iconColor: c.accent,
-                  title: 'Cetak PDF (A4/F4) & Excel',
-                  subtitle: 'Laporan resmi, Samarkan NIK/KK, dan Import Excel',
+                  title: 'Cetak PDF (A4/F4) & Export Excel',
+                  subtitle: 'Laporan resmi, Samarkan NIK/KK, & Export .xlsx',
                   onTap: () => context.push('/report'),
                 ),
                 CozyActionTile(

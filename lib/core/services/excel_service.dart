@@ -135,6 +135,68 @@ class ExcelService {
     return mask ? DataNormalizer.maskIdentity16(raw) : raw;
   }
 
+  /// Membangkitkan file template siap pakai `Template_Import_Warga.xlsx`.
+  static Future<Uint8List> generateWargaTemplateBytes() {
+    return Isolate.run(() {
+      final excel = Excel.createExcel();
+      final def = excel.getDefaultSheet() ?? 'Sheet1';
+      excel.rename(def, 'Template Warga');
+      final sheet = excel['Template Warga'];
+
+      sheet.appendRow([
+        TextCellValue('NIK'),
+        TextCellValue('No KK'),
+        TextCellValue('Nama Lengkap'),
+        TextCellValue('Jenis Kelamin'),
+        TextCellValue('Tempat Lahir'),
+        TextCellValue('Tanggal Lahir'),
+        TextCellValue('Golongan Darah'),
+        TextCellValue('Agama'),
+        TextCellValue('Status Perkawinan'),
+        TextCellValue('Hubungan Keluarga'),
+        TextCellValue('Pendidikan'),
+        TextCellValue('Pekerjaan'),
+        TextCellValue('Kewarganegaraan'),
+        TextCellValue('Alamat'),
+        TextCellValue('RT'),
+        TextCellValue('RW'),
+        TextCellValue('Status KTP'),
+        TextCellValue('Status Domisili'),
+        TextCellValue('Jenis Hunian'),
+        TextCellValue('No Telepon'),
+        TextCellValue('Nama Ayah'),
+        TextCellValue('Nama Ibu'),
+      ]);
+
+      sheet.appendRow([
+        TextCellValue('3402011505850001'),
+        TextCellValue('3402010101100001'),
+        TextCellValue('Budi Santoso'),
+        TextCellValue('Laki-laki'),
+        TextCellValue('Bantul'),
+        TextCellValue('1985-05-15'),
+        TextCellValue('O'),
+        TextCellValue('Islam'),
+        TextCellValue('Kawin'),
+        TextCellValue('Kepala Keluarga'),
+        TextCellValue('SLTA/Sederajat'),
+        TextCellValue('Karyawan Swasta'),
+        TextCellValue('WNI'),
+        TextCellValue('Jl. Melati No. 12'),
+        TextCellValue('001'),
+        TextCellValue('005'),
+        TextCellValue('Setempat'),
+        TextCellValue('Domisili'),
+        TextCellValue('Tetap'),
+        TextCellValue('081234567890'),
+        TextCellValue('Slamet'),
+        TextCellValue('Siti'),
+      ]);
+
+      return Uint8List.fromList(excel.save() ?? const []);
+    });
+  }
+
   /// Mengekspor daftar warga ke file `.xlsx` (menghormati `maskSensitiveIds`).
   static Future<Uint8List> exportWargaBytes({
     required List<ReportWargaItem> rows,

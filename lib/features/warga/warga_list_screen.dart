@@ -1,13 +1,19 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/constants/dukcapil_constants.dart';
 import '../../core/database/daos/warga_dao.dart';
 import '../../core/models/warga_filter_spec.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/excel_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../core/utils/data_normalizer.dart';
@@ -65,6 +71,110 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
     }
   }
 
+  Future<void> _downloadWargaTemplate() async {
+    try {
+      final bytes = await ExcelService.generateWargaTemplateBytes();
+      final tempDir = await getTemporaryDirectory();
+      final file = File(p.join(tempDir.path, 'Template_Import_Warga.xlsx'));
+      await file.writeAsBytes(bytes, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          text: 'Template Import Excel Data Warga (Aplikasi Anduk)',
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membuat template Excel: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _importExcelWarga() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['xlsx'],
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+
+    try {
+      final preview = await ExcelService.parseExcelWargaBytes(bytes);
+      if (!mounted) return;
+
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Pratinjau Import Excel Warga'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Baris valid siap impor: ${preview.validRows.length} warga',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (preview.skippedReasons.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Dilewati (${preview.skippedReasons.length}):',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  ...preview.skippedReasons.take(5).map(
+                        (r) => Text('• $r', style: const TextStyle(fontSize: 12)),
+                      ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: preview.validRows.isEmpty
+                  ? null
+                  : () => Navigator.of(ctx).pop(true),
+              child: const Text('Impor Sekarang'),
+            ),
+          ],
+        ),
+      );
+
+      if (proceed == true) {
+        final profil = ref.read(profilWilayahProvider);
+        final res = await ExcelService.commitImportToDatabase(
+          db: ref.read(appDatabaseProvider),
+          rows: preview.validRows,
+          defaultKelurahan: profil.defaultKelurahan,
+          defaultKecamatan: profil.defaultKecamatan,
+          defaultKabupaten: profil.defaultKabupaten,
+          defaultProvinsi: profil.defaultProvinsi,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Import warga selesai: ${res.inserted} baru, ${res.updated} diperbarui.',
+              ),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membaca file Excel: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.cozy;
@@ -107,40 +217,86 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              SingleLineBadge(
-                                label: '${countAsync.value ?? 0} jiwa',
-                                tone: BadgeTone.neutral,
+                                SingleLineBadge(
+                                  label: '${countAsync.value ?? 0} jiwa',
+                                  tone: BadgeTone.neutral,
+                                  compact: true,
+                                ),
+                              ],
+                            ),
+                          ),
+                          CozyIconButton(
+                            icon: Icons.print_outlined,
+                            tooltip: 'Cetak PDF / Export Excel',
+                            size: 38,
+                            onPressed: () =>
+                                context.push('/report?type=daftarWarga'),
+                          ),
+                          const SizedBox(width: 6),
+                          PopupMenuButton<String>(
+                            tooltip: 'Import & Template Excel',
+                            onSelected: (v) {
+                              if (v == 'import_excel') {
+                                _importExcelWarga();
+                              } else if (v == 'template_excel') {
+                                _downloadWargaTemplate();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'import_excel',
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(Icons.file_upload_outlined, size: 20),
+                                  title: Text('Import Excel Warga (.xlsx)'),
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'template_excel',
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(Icons.download_outlined, size: 20),
+                                  title: Text('Unduh Template Warga (.xlsx)'),
+                                ),
                               ),
                             ],
-                          ),
-                        ),
-                        CozyIconButton(
-                          icon: Icons.print_outlined,
-                          tooltip: 'Cetak PDF / Export Excel',
-                          onPressed: () =>
-                              context.push('/report?type=daftarWarga'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: () => context.push('/warga/add'),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text(
-                            'Tambah',
-                            maxLines: 1,
-                            softWrap: false,
-                          ),
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 0,
-                            ),
-                            minimumSize: const Size(0, 40),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: c.subtle,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                Icons.more_horiz_rounded,
+                                size: 20,
+                                color: c.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 6),
+                          FilledButton.icon(
+                            onPressed: () => context.push('/warga/add'),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text(
+                              'Tambah',
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 0,
+                              ),
+                              minimumSize: const Size(0, 38),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 16),
