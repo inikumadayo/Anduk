@@ -105,15 +105,19 @@ class GithubUpdateService {
               'User-Agent': 'Anduk-Flutter-App',
             },
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 12));
 
       if (response.statusCode != 200) {
+        final msg = switch (response.statusCode) {
+          404 => 'Belum ada rilis publik pada repositori $repo.',
+          403 =>
+            'Batas permintaan GitHub dari jaringan ini tercapai sementara. Coba lagi beberapa menit lagi.',
+          _ => 'Gagal mengecek rilis (HTTP ${response.statusCode}).',
+        };
         return UpdateCheckResult(
           status: UpdateCheckStatus.offlineOrError,
           currentVersion: currentVersion,
-          errorMessage: response.statusCode == 404
-              ? 'Belum ada rilis publik pada repositori $repo.'
-              : 'Gagal mengecek rilis (HTTP ${response.statusCode}).',
+          errorMessage: msg,
         );
       }
 
