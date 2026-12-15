@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
@@ -181,14 +182,20 @@ class _SuratCenterScreenState extends ConsumerState<SuratCenterScreen> {
       appBar: AppBar(
         title: const Text('Surat & Register'),
         actions: [
-          if (_tab == 0)
+          if (_tab == 0) ...[
+            CozyIconButton(
+              onPressed: () => showDocxCommandGuideSheet(context),
+              icon: Icons.help_outline_rounded,
+              tooltip: 'Panduan Command .docx',
+            ),
+            const SizedBox(width: 8),
             CozyIconButton(
               onPressed: _uploadTemplate,
               icon: Icons.upload_file_outlined,
               tooltip: 'Unggah Template .docx',
               accent: true,
-            )
-          else
+            ),
+          ] else
             CozyIconButton(
               onPressed: () => context.push('/report?type=registerSurat'),
               icon: Icons.print_outlined,
@@ -212,7 +219,10 @@ class _SuratCenterScreenState extends ConsumerState<SuratCenterScreen> {
           ),
           Expanded(
             child: _tab == 0
-                ? _TemplateListTab(onUpload: _uploadTemplate)
+                ? _TemplateListTab(
+                    onUpload: _uploadTemplate,
+                    onShowGuide: () => showDocxCommandGuideSheet(context),
+                  )
                 : const _RegisterSuratTab(),
           ),
         ],
@@ -222,9 +232,13 @@ class _SuratCenterScreenState extends ConsumerState<SuratCenterScreen> {
 }
 
 class _TemplateListTab extends ConsumerWidget {
-  const _TemplateListTab({required this.onUpload});
+  const _TemplateListTab({
+    required this.onUpload,
+    required this.onShowGuide,
+  });
 
   final VoidCallback onUpload;
+  final VoidCallback onShowGuide;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -241,19 +255,48 @@ class _TemplateListTab extends ConsumerWidget {
       ),
       data: (templates) {
         if (templates.isEmpty) {
-          return CozyEmptyState(
-            icon: Icons.description_outlined,
-            title: 'Belum ada template surat .docx',
-            subtitle:
-                'Unggah template Word berisi placeholder seperti {nomor_surat}, {nama}, {nik}, {alamat}, {tgl_hari_ini}, atau {custom1}.',
-            actionLabel: 'Unggah Template .docx',
-            onAction: onUpload,
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CozyEmptyState(
+                    icon: Icons.description_outlined,
+                    title: 'Belum ada template surat .docx',
+                    subtitle:
+                        'Unggah template Word berisi placeholder seperti {nomor_surat}, {nama}, {nik}, {alamat}, {tgl_hari_ini}, atau {custom1}.',
+                    actionLabel: 'Unggah Template .docx',
+                    onAction: onUpload,
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: onShowGuide,
+                    icon: const Icon(Icons.menu_book_outlined, size: 18),
+                    label: const Text('Lihat Panduan Command'),
+                  ),
+                ],
+              ),
+            ),
           );
         }
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           children: [
+            CozyGroupedCard(
+              children: [
+                CozyActionTile(
+                  icon: Icons.menu_book_outlined,
+                  iconBg: c.tealSoft,
+                  iconColor: c.teal,
+                  title: 'Panduan Command Template (.docx)',
+                  subtitle: 'Lihat & salin daftar {nama}, {nik}, {custom1}, dll.',
+                  onTap: onShowGuide,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             CozyGroupedCard(
               children: templates.map((tpl) {
                 List<String> phs;
@@ -684,6 +727,273 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
                   },
                 ),
         ],
+      ),
+    );
+  }
+}
+
+class _CommandDocItem {
+  const _CommandDocItem(this.token, this.desc);
+
+  final String token;
+  final String desc;
+}
+
+class _CommandDocGroup {
+  const _CommandDocGroup(this.title, this.items);
+
+  final String title;
+  final List<_CommandDocItem> items;
+}
+
+const List<_CommandDocGroup> _docxCommandGroups = [
+  _CommandDocGroup(
+    'NOMOR & TANGGAL SURAT',
+    [
+      _CommandDocItem('{nomor_surat}', 'Nomor surat otomatis (alias: {no_surat})'),
+      _CommandDocItem('{keperluan}', 'Keperluan / keterangan saat buat surat'),
+      _CommandDocItem('{hari_ini}', 'Nama hari saat ini (mis. Selasa)'),
+      _CommandDocItem('{tgl_hari_ini}', 'Tanggal surat (alias: {tanggal_surat})'),
+    ],
+  ),
+  _CommandDocGroup(
+    'BIODATA WARGA',
+    [
+      _CommandDocItem('{nama}', 'Nama lengkap warga'),
+      _CommandDocItem('{nik}', 'NIK 16 digit'),
+      _CommandDocItem('{no_kk}', 'Nomor KK 16 digit (atau - jika tanpa KK)'),
+      _CommandDocItem('{jenis_kelamin}', 'Laki-laki / Perempuan'),
+      _CommandDocItem('{tempat_lahir}', 'Tempat lahir'),
+      _CommandDocItem('{tgl_lahir}', 'Tanggal lahir (alias: {tanggal_lahir})'),
+      _CommandDocItem('{ttl}', 'Tempat, Tanggal Lahir'),
+      _CommandDocItem('{umur}', 'Usia ringkas (mis. 31 thn)'),
+      _CommandDocItem('{umur_lengkap}', 'Usia lengkap tahun, bulan, hari'),
+      _CommandDocItem('{golongan_darah}', 'Golongan darah'),
+      _CommandDocItem('{agama}', 'Agama'),
+      _CommandDocItem('{status_perkawinan}', 'Status perkawinan'),
+      _CommandDocItem('{hubungan_keluarga}', 'Hubungan dalam keluarga (SHDK)'),
+      _CommandDocItem('{pendidikan}', 'Pendidikan terakhir'),
+      _CommandDocItem('{pekerjaan}', 'Pekerjaan'),
+      _CommandDocItem('{kewarganegaraan}', 'WNI / WNA'),
+      _CommandDocItem('{no_telepon}', 'Nomor telepon / WhatsApp'),
+      _CommandDocItem('{nama_ayah}', 'Nama ayah'),
+      _CommandDocItem('{nama_ibu}', 'Nama ibu'),
+    ],
+  ),
+  _CommandDocGroup(
+    'ALAMAT & WILAYAH',
+    [
+      _CommandDocItem('{alamat}', 'Alamat domisili efektif'),
+      _CommandDocItem('{rt}', 'RT 3 digit (mis. 001)'),
+      _CommandDocItem('{rw}', 'RW 3 digit (mis. 005)'),
+      _CommandDocItem('{kelurahan}', 'Kelurahan / Desa'),
+      _CommandDocItem('{kecamatan}', 'Kecamatan'),
+      _CommandDocItem('{kabupaten}', 'Kabupaten / Kota'),
+      _CommandDocItem('{provinsi}', 'Provinsi'),
+      _CommandDocItem('{alamat_luar}', 'Alamat KTP asal / alamat rantau'),
+      _CommandDocItem('{nama_wilayah}', 'Nama wilayah dari Profil Wilayah'),
+    ],
+  ),
+  _CommandDocGroup(
+    'KEMATIAN & PEMAKAMAN',
+    [
+      _CommandDocItem('{hari_meninggal}', 'Hari wafat'),
+      _CommandDocItem('{tgl_meninggal}', 'Tanggal wafat'),
+      _CommandDocItem('{jam_meninggal}', 'Jam meninggal'),
+      _CommandDocItem('{tempat_meninggal}', 'Tempat meninggal'),
+      _CommandDocItem('{metode_pemakaman}', 'Metode pemakaman'),
+      _CommandDocItem('{tgl_pemakaman}', 'Tanggal pemakaman'),
+      _CommandDocItem('{jam_pemakaman}', 'Jam pemakaman'),
+      _CommandDocItem('{tempat_pemakaman}', 'Tempat / TPU pemakaman'),
+    ],
+  ),
+  _CommandDocGroup(
+    'INPUT BEBAS KUSTOM & PERATAAN',
+    [
+      _CommandDocItem(
+        '{custom1}',
+        'Kolom input bebas (bisa {custom2}, {custom_tujuan}, dll.)',
+      ),
+      _CommandDocItem('{<nama}', 'Perataan paragraf rata kiri (left)'),
+      _CommandDocItem('{>tgl_hari_ini}', 'Perataan paragraf rata kanan (right)'),
+      _CommandDocItem('{<>nomor_surat}', 'Perataan paragraf rata tengah (center)'),
+    ],
+  ),
+];
+
+/// Menampilkan Bottom Sheet Panduan Command Template `.docx` dengan salin 1-ketuk.
+Future<void> showDocxCommandGuideSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => const _DocxCommandGuideSheet(),
+  );
+}
+
+class _DocxCommandGuideSheet extends StatefulWidget {
+  const _DocxCommandGuideSheet();
+
+  @override
+  State<_DocxCommandGuideSheet> createState() => _DocxCommandGuideSheetState();
+}
+
+class _DocxCommandGuideSheetState extends State<_DocxCommandGuideSheet> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _copyToken(String token) async {
+    await Clipboard.setData(ClipboardData(text: token));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Disalin: $token'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cozy;
+    final q = _query.trim().toLowerCase();
+
+    final filteredGroups = _docxCommandGroups
+        .map((g) {
+          final items = q.isEmpty
+              ? g.items
+              : g.items
+                  .where(
+                    (it) =>
+                        it.token.toLowerCase().contains(q) ||
+                        it.desc.toLowerCase().contains(q),
+                  )
+                  .toList();
+          return _CommandDocGroup(g.title, items);
+        })
+        .where((g) => g.items.isNotEmpty)
+        .toList();
+
+    return CozySheetBody(
+      title: 'Panduan Command .docx',
+      subtitle:
+          'Ketuk command untuk menyalin ke clipboard lalu tempel di Microsoft Word.',
+      scrollable: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.68,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Cari command, misal nik, alamat, custom...',
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: c.textMuted,
+                ),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (filteredGroups.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 28),
+                child: Text(
+                  'Tidak ada command yang cocok dengan "$_query".',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: filteredGroups.length,
+                  itemBuilder: (ctx, idx) {
+                    final group = filteredGroups[idx];
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: idx == filteredGroups.length - 1 ? 4 : 18,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CozySectionHeader(title: group.title),
+                          CozyGroupedCard(
+                            children: group.items.map((item) {
+                              return InkWell(
+                                onTap: () => _copyToken(item.token),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 11,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.token,
+                                              style: AppTheme.monoStyle(
+                                                ctx,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: c.accent,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              item.desc,
+                                              style: Theme.of(ctx)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Icon(
+                                        Icons.copy_rounded,
+                                        size: 16,
+                                        color: c.textTertiary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
