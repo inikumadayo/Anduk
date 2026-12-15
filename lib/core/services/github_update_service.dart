@@ -170,7 +170,7 @@ class GithubUpdateService {
       final info = await PackageInfo.fromPlatform();
       return info.version;
     } catch (_) {
-      return '1.1.2';
+      return '1.1.3';
     }
   }
 
