@@ -18,6 +18,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/age_calculator.dart';
 import '../../core/utils/data_normalizer.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
+import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
 import 'warga_filter_sheet.dart';
@@ -175,6 +176,45 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
     }
   }
 
+  Future<void> _showWargaExcelSheet() async {
+    final c = context.cozy;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => CozySheetBody(
+        title: 'Data Excel Warga',
+        subtitle: 'Impor data massal atau unduh template kolom siap isi',
+        child: CozyGroupedCard(
+          children: [
+            CozyActionTile(
+              icon: Icons.file_upload_outlined,
+              iconBg: c.accentSoft,
+              iconColor: c.accent,
+              title: 'Import Excel Warga (.xlsx)',
+              subtitle: 'Masukkan banyak data warga sekaligus dari file Excel',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _importExcelWarga();
+              },
+            ),
+            CozyActionTile(
+              icon: Icons.download_outlined,
+              iconBg: c.sageSoft,
+              iconColor: c.sage,
+              title: 'Unduh Template Warga (.xlsx)',
+              subtitle: 'Contoh format kolom resmi agar impor bebas error',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _downloadWargaTemplate();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.cozy;
@@ -233,50 +273,6 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                                 context.push('/report?type=daftarWarga'),
                           ),
                           const SizedBox(width: 6),
-                          PopupMenuButton<String>(
-                            tooltip: 'Import & Template Excel',
-                            onSelected: (v) {
-                              if (v == 'import_excel') {
-                                _importExcelWarga();
-                              } else if (v == 'template_excel') {
-                                _downloadWargaTemplate();
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'import_excel',
-                                child: ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: Icon(Icons.file_upload_outlined, size: 20),
-                                  title: Text('Import Excel Warga (.xlsx)'),
-                                ),
-                              ),
-                              PopupMenuItem(
-                                value: 'template_excel',
-                                child: ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: Icon(Icons.download_outlined, size: 20),
-                                  title: Text('Unduh Template Warga (.xlsx)'),
-                                ),
-                              ),
-                            ],
-                            child: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: c.subtle,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                Icons.more_horiz_rounded,
-                                size: 20,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
                           FilledButton.icon(
                             onPressed: () => context.push('/warga/add'),
                             icon: const Icon(Icons.add_rounded, size: 18),
@@ -296,6 +292,13 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
+                          ),
+                          const SizedBox(width: 6),
+                          CozyIconButton(
+                            icon: Icons.more_horiz_rounded,
+                            tooltip: 'Import & Template Excel',
+                            size: 38,
+                            onPressed: _showWargaExcelSheet,
                           ),
                       ],
                     ),
