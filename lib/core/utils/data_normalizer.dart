@@ -22,12 +22,12 @@ class DataNormalizer {
     return digits.length > 16 ? digits.substring(0, 16) : digits;
   }
 
-  /// Memformat 16 digit NIK/KK dengan ritme 4-6-6 agar nyaman dibaca:
-  /// `3201150582000101` -> `3201 · 150582 · 000101`
+  /// Memformat 16 digit NIK/KK dengan ritme resmi Dukcapil 6-6-4 (Wilayah · Tgl · Urut):
+  /// `3201151708950001` -> `320115 · 170895 · 0001`
   static String formatIdSpaced(String? raw) {
     final digits = cleanDigits16(raw);
     if (digits.length != 16) return raw?.trim() ?? '-';
-    return '${digits.substring(0, 4)} · ${digits.substring(4, 10)} · ${digits.substring(10)}';
+    return '${digits.substring(0, 6)} · ${digits.substring(6, 12)} · ${digits.substring(12)}';
   }
 
   /// Menyamarkan digit tengah NIK / No. KK (digit ke-7 s/d 12) untuk publikasi aman:

@@ -247,92 +247,85 @@ class _PbbScreenState extends ConsumerState<PbbScreen> {
                 context.push('/report?type=${ReportType.distribusiPbb.name}'),
           ),
           const SizedBox(width: 8),
-          PopupMenuButton<String>(
+          CozyIconButton(
+            icon: Icons.more_horiz_rounded,
             tooltip: 'Menu PBB',
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            onSelected: (value) async {
-              switch (value) {
-                case 'buka_tahun':
-                  final nextY = availableYears.isEmpty
-                      ? activeYear + 1
-                      : (availableYears.first >= activeYear
-                          ? availableYears.first + 1
-                          : activeYear + 1);
-                  await showBukaTahunPajakSheet(
-                    context: context,
-                    ref: ref,
-                    suggestedYear: nextY,
-                  );
-                case 'import_excel':
-                  await _importExcelPbb();
-                case 'template_excel':
-                  await _downloadTemplateExcel();
-                case 'export_excel':
-                  await _exportExcelPbb();
-                case 'rekap_pdf':
-                  if (context.mounted) {
-                    context.push('/report?type=${ReportType.rekapPbb.name}');
-                  }
-              }
+            onPressed: () {
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                builder: (ctx) => CozySheetBody(
+                  title: 'Menu Distribusi PBB',
+                  subtitle: 'Tahun Pajak $activeYear · Kelola tahun & Excel/PDF',
+                  child: CozyGroupedCard(
+                    children: [
+                      CozyActionTile(
+                        icon: Icons.event_available_rounded,
+                        iconBg: c.accentSoft,
+                        iconColor: c.accent,
+                        title: 'Buka Tahun Pajak Baru',
+                        subtitle:
+                            'Salin semua NOP aktif tanpa menghapus histori lama',
+                        onTap: () async {
+                          Navigator.of(ctx).pop();
+                          final nextY = availableYears.isEmpty
+                              ? activeYear + 1
+                              : (availableYears.first >= activeYear
+                                  ? availableYears.first + 1
+                                  : activeYear + 1);
+                          await showBukaTahunPajakSheet(
+                            context: context,
+                            ref: ref,
+                            suggestedYear: nextY,
+                          );
+                        },
+                      ),
+                      CozyActionTile(
+                        icon: Icons.file_upload_outlined,
+                        iconBg: c.tealSoft,
+                        iconColor: c.teal,
+                        title: 'Import Excel PBB (.xlsx)',
+                        subtitle: 'Masukkan data SPPT secara massal dari Excel',
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _importExcelPbb();
+                        },
+                      ),
+                      CozyActionTile(
+                        icon: Icons.download_outlined,
+                        iconBg: c.sageSoft,
+                        iconColor: c.sage,
+                        title: 'Unduh Template PBB (.xlsx)',
+                        subtitle: 'Contoh kolom standar agar impor bebas error',
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _downloadTemplateExcel();
+                        },
+                      ),
+                      CozyActionTile(
+                        icon: Icons.table_view_outlined,
+                        title: 'Export Daftar ke Excel',
+                        subtitle: 'Simpan daftar SPPT tahun $activeYear ke .xlsx',
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _exportExcelPbb();
+                        },
+                      ),
+                      CozyActionTile(
+                        icon: Icons.summarize_outlined,
+                        title: 'Cetak Rekap & Belum Bagikan',
+                        subtitle: 'Laporan progres per RT/RW & daftar kendala',
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          context.push('/report?type=${ReportType.rekapPbb.name}');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              );
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'buka_tahun',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.event_available_rounded, size: 20),
-                  title: Text('Buka Tahun Pajak Baru'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'import_excel',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.file_upload_outlined, size: 20),
-                  title: Text('Import Excel PBB (.xlsx)'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'template_excel',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.download_outlined, size: 20),
-                  title: Text('Unduh Template PBB (.xlsx)'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'export_excel',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.table_view_outlined, size: 20),
-                  title: Text('Export Daftar ke Excel'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'rekap_pdf',
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.summarize_outlined, size: 20),
-                  title: Text('Cetak Rekap & Belum Bagikan'),
-                ),
-              ),
-            ],
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: c.subtle,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(Icons.more_horiz_rounded, size: 20, color: c.textPrimary),
-            ),
           ),
         ],
       ),

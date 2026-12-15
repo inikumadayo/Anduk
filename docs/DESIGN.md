@@ -18,7 +18,7 @@ Agar aplikasi terasa benar-benar **nyaman (*cozy*)** sekaligus **profesional**, 
    - Setiap item daftar hanya menampilkan **2 baris bersih**:
      - *Baris 1*: **Nama Lengkap** (`15 sp SemiBold`) + *exception badge* di kanan (jika ada).
      - *Baris 2*: `RT 001 / RW 005  ·  44 tahun` (`12.5 sp`, warna `textMuted`).
-   - Seluruh detail lengkap (NIK berformat `3201 · 150582 · 0101`, No. KK, pekerjaan, tag, tombol *Buat Surat*, *Mutasi*, *WhatsApp*) ditampilkan dengan lega di layar/sheet **Detail**.
+   - Seluruh detail lengkap (NIK berformat `320115 · 150582 · 0001`, No. KK, pekerjaan, tag, tombol *Buat Surat*, *Mutasi*, *WhatsApp*) ditampilkan dengan lega di layar/sheet **Detail**.
 2. **Badge Hanya untuk Pengecualian (*Exception-Only Badges*)**:
    - Karena mayoritas warga adalah *Warga Tetap* dan *KK Tetap*, menampilkan label `[Tetap]` berwarna di setiap baris hanya menciptakan kebisingan visual.
    - Warga/KK tetap tampil bersih **tanpa badge**; pill lembut hanya muncul untuk kondisi khusus seperti **`Kos/Kontrak`** atau **`Merantau`**.
@@ -69,7 +69,7 @@ Dibundel *offline* di `assets/fonts/` menggunakan kombinasi huruf humanis bersih
    - *Secondary / Subtitle / Pill*: `12.5 sp`, `FontWeight.w500`
 2. **Huruf Identitas & Kode — `JetBrains Mono` (`tabularFigures`)**
    - Khusus untuk menampilkan **NIK**, **Nomor KK**, dan **Nomor Surat** di halaman Detail & Form.
-   - Ditampilkan berirama `3201 · 150582 · 0101` agar mudah diverifikasi secara visual tanpa memusingkan mata.
+   - Ditampilkan berirama `6-6-4` (`320115 · 150582 · 0001`) sesuai struktur Dukcapil agar mudah diverifikasi secara visual tanpa memusingkan mata.
 3. **Disiplin Micro-Copy & Aturan Anti-Wrap (`Single-Line Pill Guard`)**:
    - **Dilarang Keras Terlipat 2 Baris pada Pill/Toggle/Badge**: Seluruh komponen *segmented toggle*, *status badge*, *chip filter*, dan tombol aksi di Flutter wajib mengunci `maxLines: 1, softWrap: false`, sedangkan teks utama di sebelahnya wajib dibungkus `Expanded` dengan `overflow: TextOverflow.ellipsis`.
    - **Label 1 Kata yang Seimbang**: Gunakan kata tunggal yang ringkas dan setara lebarnya pada komponen kontrol kecil—contoh: sakelar basis populasi **`Domisili` | `KTP`** (diletakkan di dalam header Kartu Hero agar tidak pernah bertabrakan dengan nama kelurahan yang panjang), serta badge status **`Kos`**, **`Kontrak`**, **`Rantau`**, **`+ Masuk`**, **`+ Lahir`**, **`− Pindah`**.

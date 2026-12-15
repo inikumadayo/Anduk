@@ -22,7 +22,7 @@ import '../../shared/widgets/tag_manager_sheet.dart';
 import '../surat/surat_center_screen.dart';
 import 'warga_list_providers.dart';
 
-/// Halaman Profil Warga lengkap dengan format NIK 4-6-6, WhatsApp 1-tap,
+/// Halaman Profil Warga lengkap dengan format NIK 6-6-4, WhatsApp 1-tap,
 /// Tag Manager, Riwayat Mutasi, Undo Mutasi, dan Suksesi Kepala Keluarga.
 class WargaDetailScreen extends ConsumerWidget {
   const WargaDetailScreen({super.key, required this.wargaId});
@@ -252,17 +252,48 @@ class WargaDetailScreen extends ConsumerWidget {
                 icon: Icons.edit_outlined,
                 tooltip: 'Edit',
               ),
-              const SizedBox(width: 4),
-              PopupMenuButton<String>(
-                onSelected: (value) {
-                  if (value == 'delete') _confirmDelete(context, ref, w);
+              const SizedBox(width: 8),
+              CozyIconButton(
+                icon: Icons.more_horiz_rounded,
+                tooltip: 'Opsi Lainnya',
+                onPressed: () {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    builder: (ctx) => CozySheetBody(
+                      title: 'Opsi Profil Warga',
+                      subtitle: w.nama,
+                      child: CozyGroupedCard(
+                        children: [
+                          CozyActionTile(
+                            icon: Icons.edit_outlined,
+                            iconBg: c.accentSoft,
+                            iconColor: c.accent,
+                            title: 'Edit Biodata Warga',
+                            subtitle: 'Perbarui informasi identitas & domisili',
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              context.push('/warga/${w.id}/edit');
+                            },
+                          ),
+                          CozyActionTile(
+                            icon: Icons.delete_outline_rounded,
+                            iconBg: c.dangerSoft,
+                            iconColor: c.danger,
+                            title: 'Hapus Permanen',
+                            subtitle:
+                                'Hapus warga ini beserta riwayat mutasinya',
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              _confirmDelete(context, ref, w);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Hapus Permanen'),
-                  ),
-                ],
               ),
             ],
           ),

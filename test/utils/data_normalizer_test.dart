@@ -11,10 +11,10 @@ void main() {
       expect(DataNormalizer.normalizeRtRw(''), '');
     });
 
-    test('format identitas 4-6-6 dan penyamaran privasi NIK/No. KK', () {
+    test('format identitas 6-6-4 dan penyamaran privasi NIK/No. KK', () {
       expect(
         DataNormalizer.formatIdSpaced('3201151708950001'),
-        '3201 · 151708 · 950001',
+        '320115 · 170895 · 0001',
       );
       expect(
         DataNormalizer.maskIdentity16('3201151708950001'),

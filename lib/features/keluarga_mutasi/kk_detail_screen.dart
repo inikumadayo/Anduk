@@ -591,34 +591,60 @@ class KkDetailScreen extends ConsumerWidget {
           appBar: AppBar(
             title: const Text('Kartu Keluarga'),
             actions: [
-              PopupMenuButton<String>(
-                onSelected: (value) {
-                  switch (value) {
-                    case 'edit_no_kk':
-                      _openEditNoKk(context, ref, kk.noKk);
-                      break;
-                    case 'pecah_kk':
-                      _openPecahKk(context, ref, detail);
-                      break;
-                    case 'pindah_kk':
-                      _openPindahSatuKk(context, ref, detail);
-                      break;
-                  }
+              CozyIconButton(
+                icon: Icons.more_horiz_rounded,
+                tooltip: 'Opsi Kartu Keluarga',
+                onPressed: () {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    builder: (ctx) => CozySheetBody(
+                      title: 'Opsi Kartu Keluarga',
+                      subtitle: DataNormalizer.formatIdSpaced(kk.noKk),
+                      child: CozyGroupedCard(
+                        children: [
+                          CozyActionTile(
+                            icon: Icons.pin_outlined,
+                            iconBg: c.accentSoft,
+                            iconColor: c.accent,
+                            title: 'Ubah Nomor KK (Cascade)',
+                            subtitle:
+                                'Perbarui No. KK untuk seluruh anggota keluarga',
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              _openEditNoKk(context, ref, kk.noKk);
+                            },
+                          ),
+                          CozyActionTile(
+                            icon: Icons.call_split_rounded,
+                            iconBg: c.tealSoft,
+                            iconColor: c.teal,
+                            title: 'Pecah Kartu Keluarga',
+                            subtitle:
+                                'Pindahkan sebagian anggota ke No. KK baru',
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              _openPecahKk(context, ref, detail);
+                            },
+                          ),
+                          CozyActionTile(
+                            icon: Icons.luggage_outlined,
+                            iconBg: c.warningSoft,
+                            iconColor: c.warning,
+                            title: 'Catat Pindah 1 KK',
+                            subtitle:
+                                'Mutasi pindah keluar seluruh anggota aktif KK ini',
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              _openPindahSatuKk(context, ref, detail);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'edit_no_kk',
-                    child: Text('Ubah Nomor KK (Cascade)'),
-                  ),
-                  PopupMenuItem(
-                    value: 'pecah_kk',
-                    child: Text('Pecah Kartu Keluarga'),
-                  ),
-                  PopupMenuItem(
-                    value: 'pindah_kk',
-                    child: Text('Catat Pindah 1 KK'),
-                  ),
-                ],
               ),
             ],
           ),
