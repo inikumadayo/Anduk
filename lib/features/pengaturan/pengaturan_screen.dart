@@ -23,7 +23,7 @@ class PengaturanScreen extends ConsumerStatefulWidget {
 class _PengaturanScreenState extends ConsumerState<PengaturanScreen> {
   static const _trakteerUrl = 'https://trakteer.id/kumadayo';
 
-  String _appVersion = '1.0.0';
+  String _appVersion = '1.1.0';
   bool _checkingUpdate = false;
 
   @override
