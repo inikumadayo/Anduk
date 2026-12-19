@@ -844,13 +844,32 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
   Future<void> _pickTime(TextEditingController ctrl) async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.now(),
+      initialTime: _parseInitialTime(ctrl.text),
+      helpText: 'PILIH JAM (24 JAM)',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
     );
     if (picked != null) {
       final hh = picked.hour.toString().padLeft(2, '0');
       final mm = picked.minute.toString().padLeft(2, '0');
       ctrl.text = '$hh:$mm';
     }
+  }
+
+  TimeOfDay _parseInitialTime(String raw) {
+    final match = RegExp(r'^(\d{1,2})[:.](\d{2})$').firstMatch(raw.trim());
+    if (match != null) {
+      final h = int.tryParse(match.group(1)!);
+      final m = int.tryParse(match.group(2)!);
+      if (h != null && m != null && h >= 0 && h < 24 && m >= 0 && m < 60) {
+        return TimeOfDay(hour: h, minute: m);
+      }
+    }
+    return TimeOfDay.now();
   }
 
   Future<void> _submit() async {
@@ -1169,13 +1188,32 @@ class _EditDetailKematianSheetState
   Future<void> _pickTime(TextEditingController ctrl) async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.now(),
+      initialTime: _parseInitialTime(ctrl.text),
+      helpText: 'PILIH JAM (24 JAM)',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
     );
     if (picked != null) {
       final hh = picked.hour.toString().padLeft(2, '0');
       final mm = picked.minute.toString().padLeft(2, '0');
       ctrl.text = '$hh:$mm';
     }
+  }
+
+  TimeOfDay _parseInitialTime(String raw) {
+    final match = RegExp(r'^(\d{1,2})[:.](\d{2})$').firstMatch(raw.trim());
+    if (match != null) {
+      final h = int.tryParse(match.group(1)!);
+      final m = int.tryParse(match.group(2)!);
+      if (h != null && m != null && h >= 0 && h < 24 && m >= 0 && m < 60) {
+        return TimeOfDay(hour: h, minute: m);
+      }
+    }
+    return TimeOfDay.now();
   }
 
   Future<void> _save() async {

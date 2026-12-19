@@ -429,6 +429,75 @@ class AppTheme {
           borderRadius: BorderRadius.circular(24),
         ),
       ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: tokens.card,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: tokens.subtle,
+        headerForegroundColor: tokens.textPrimary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          if (states.contains(WidgetState.disabled)) return tokens.textTertiary;
+          return tokens.textPrimary;
+        }),
+        dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return tokens.accent;
+          return Colors.transparent;
+        }),
+        todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return tokens.accent;
+        }),
+        todayBorder: BorderSide(color: tokens.accent, width: 1.2),
+        yearForegroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return tokens.textPrimary;
+        }),
+        yearBackgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return tokens.accent;
+          return Colors.transparent;
+        }),
+        dividerColor: tokens.border,
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: tokens.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        dialBackgroundColor: tokens.subtle,
+        dialHandColor: tokens.accent,
+        dialTextColor: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.white;
+          return tokens.textPrimary;
+        }),
+        hourMinuteColor: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return tokens.accentSoft;
+          return tokens.subtle;
+        }),
+        hourMinuteTextColor: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return tokens.accent;
+          return tokens.textPrimary;
+        }),
+        hourMinuteShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        dayPeriodColor: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return tokens.accentSoft;
+          return tokens.subtle;
+        }),
+        dayPeriodTextColor: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return tokens.accent;
+          return tokens.textMuted;
+        }),
+        dayPeriodBorderSide: BorderSide(color: tokens.border, width: 1),
+        dayPeriodShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        entryModeIconColor: tokens.textMuted,
+        helpTextStyle: baseText.labelMedium,
+      ),
       popupMenuTheme: PopupMenuThemeData(
         color: tokens.card,
         surfaceTintColor: Colors.transparent,
