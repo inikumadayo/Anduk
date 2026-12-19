@@ -611,52 +611,96 @@ class WargaDetailScreen extends ConsumerWidget {
                         ),
                       ]
                     : detail.mutasiHistory.map((m) {
+                        final isMeninggalLog =
+                            m.jenisMutasi == JenisMutasi.meninggal;
                         final details = <String>[
                           DataNormalizer.formatDateId(m.tanggalMutasi),
+                          if (m.jamMeninggal != null &&
+                              m.jamMeninggal!.isNotEmpty)
+                            'Pukul ${m.jamMeninggal}',
                           if (m.alamatTerkait.isNotEmpty) m.alamatTerkait,
-                          if (m.keterangan.isNotEmpty) m.keterangan,
                           if (m.tempatMeninggal != null &&
                               m.tempatMeninggal!.isNotEmpty)
                             'Tempat wafat: ${m.tempatMeninggal}',
+                          if (m.metodePemakaman != null &&
+                              m.metodePemakaman!.isNotEmpty)
+                            m.metodePemakaman!,
+                          if (m.tanggalPemakaman != null &&
+                              m.tanggalPemakaman!.isNotEmpty)
+                            'Makam: ${DataNormalizer.formatDateId(m.tanggalPemakaman!)}'
+                            '${(m.jamPemakaman != null && m.jamPemakaman!.isNotEmpty) ? " (${m.jamPemakaman})" : ""}',
+                          if ((m.tanggalPemakaman == null ||
+                                  m.tanggalPemakaman!.isEmpty) &&
+                              m.jamPemakaman != null &&
+                              m.jamPemakaman!.isNotEmpty)
+                            'Jam makam: ${m.jamPemakaman}',
                           if (m.tempatPemakaman != null &&
                               m.tempatPemakaman!.isNotEmpty)
-                            'Pemakaman: ${m.tempatPemakaman}',
+                            'Lokasi: ${m.tempatPemakaman}',
+                          if (m.keterangan.isNotEmpty) m.keterangan,
                         ];
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 14,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _mutasiFullLabel(m.jenisMutasi),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
+                        return InkWell(
+                          onTap: isMeninggalLog
+                              ? () => showModalBottomSheet<void>(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    useSafeArea: true,
+                                    builder: (_) => _EditDetailKematianSheet(
+                                      log: m,
+                                      namaWarga: w.nama,
                                     ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      details.join(' · '),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                  ],
+                                  )
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 14,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _mutasiFullLabel(m.jenisMutasi),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        details.join(' · '),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                      if (isMeninggalLog) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Ketuk untuk melengkapi / edit detail wafat & pemakaman',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: c.accent,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              SingleLineBadge(
-                                label: _mutasiShortBadge(m.jenisMutasi),
-                                compact: true,
-                                tone: _mutasiTone(m.jenisMutasi),
-                              ),
-                            ],
+                                const SizedBox(width: 10),
+                                SingleLineBadge(
+                                  label: _mutasiShortBadge(m.jenisMutasi),
+                                  compact: true,
+                                  tone: _mutasiTone(m.jenisMutasi),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       }).toList(),
@@ -763,11 +807,13 @@ class _MutasiActionSheet extends ConsumerStatefulWidget {
 class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
   String _selectedJenis = JenisMutasi.merantau;
   DateTime _tanggal = DateTime.now();
+  DateTime? _tanggalPemakaman = DateTime.now();
   final _alamatCtrl = TextEditingController();
   final _ketCtrl = TextEditingController();
   final _jamWafatCtrl = TextEditingController();
   final _tempatWafatCtrl = TextEditingController();
   final _metodeMakamCtrl = TextEditingController();
+  final _jamMakamCtrl = TextEditingController();
   final _tempatMakamCtrl = TextEditingController();
   bool _saving = false;
 
@@ -790,8 +836,21 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
     _jamWafatCtrl.dispose();
     _tempatWafatCtrl.dispose();
     _metodeMakamCtrl.dispose();
+    _jamMakamCtrl.dispose();
     _tempatMakamCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickTime(TextEditingController ctrl) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+    if (picked != null) {
+      final hh = picked.hour.toString().padLeft(2, '0');
+      final mm = picked.minute.toString().padLeft(2, '0');
+      ctrl.text = '$hh:$mm';
+    }
   }
 
   Future<void> _submit() async {
@@ -812,6 +871,12 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
                 : null,
             metodePemakaman: isWafat && _metodeMakamCtrl.text.trim().isNotEmpty
                 ? _metodeMakamCtrl.text.trim()
+                : null,
+            tanggalPemakaman: isWafat && _tanggalPemakaman != null
+                ? DataNormalizer.toIsoDate(_tanggalPemakaman!)
+                : null,
+            jamPemakaman: isWafat && _jamMakamCtrl.text.trim().isNotEmpty
+                ? _jamMakamCtrl.text.trim()
                 : null,
             tempatPemakaman: isWafat && _tempatMakamCtrl.text.trim().isNotEmpty
                 ? _tempatMakamCtrl.text.trim()
@@ -919,9 +984,14 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
                     Expanded(
                       child: TextField(
                         controller: _jamWafatCtrl,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Jam Wafat',
                           hintText: '06:30',
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.access_time_rounded, size: 18),
+                            tooltip: 'Pilih jam',
+                            onPressed: () => _pickTime(_jamWafatCtrl),
+                          ),
                         ),
                       ),
                     ),
@@ -941,11 +1011,69 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
                 Row(
                   children: [
                     Expanded(
+                      child: InkWell(
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _tanggalPemakaman ?? _tanggal,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime.now().add(const Duration(days: 60)),
+                          );
+                          if (picked != null) {
+                            setState(() => _tanggalPemakaman = picked);
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(14),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Tanggal Pemakaman',
+                            suffixIcon: _tanggalPemakaman != null
+                                ? IconButton(
+                                    icon: const Icon(Icons.close_rounded, size: 16),
+                                    tooltip: 'Kosongkan',
+                                    onPressed: () =>
+                                        setState(() => _tanggalPemakaman = null),
+                                  )
+                                : const Icon(Icons.calendar_today_outlined, size: 18),
+                          ),
+                          child: Text(
+                            _tanggalPemakaman == null
+                                ? 'Belum ditentukan'
+                                : DataNormalizer.formatDateId(
+                                    DataNormalizer.toIsoDate(_tanggalPemakaman!),
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _jamMakamCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Jam Pemakaman',
+                          hintText: '14:00',
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.access_time_rounded, size: 18),
+                            tooltip: 'Pilih jam',
+                            onPressed: () => _pickTime(_jamMakamCtrl),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
                       child: TextField(
                         controller: _metodeMakamCtrl,
                         decoration: const InputDecoration(
                           labelText: 'Metode',
-                          hintText: 'Dimakamkan',
+                          hintText: 'Dimakamkan / Dikremasi',
                         ),
                       ),
                     ),
@@ -974,6 +1102,273 @@ class _MutasiActionSheetState extends ConsumerState<_MutasiActionSheet> {
           FilledButton(
             onPressed: _saving ? null : _submit,
             child: Text(_saving ? 'Menyimpan...' : 'Simpan Mutasi'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bottom Sheet untuk mengedit / melengkapi detail wafat & pemakaman
+/// pada warga yang sudah tercatat meninggal (untuk kebutuhan Surat Kematian).
+class _EditDetailKematianSheet extends ConsumerStatefulWidget {
+  const _EditDetailKematianSheet({
+    required this.log,
+    required this.namaWarga,
+  });
+
+  final LogMutasiRow log;
+  final String namaWarga;
+
+  @override
+  ConsumerState<_EditDetailKematianSheet> createState() =>
+      _EditDetailKematianSheetState();
+}
+
+class _EditDetailKematianSheetState
+    extends ConsumerState<_EditDetailKematianSheet> {
+  late DateTime _tglWafat;
+  DateTime? _tglMakam;
+  late final TextEditingController _jamWafatCtrl;
+  late final TextEditingController _tempatWafatCtrl;
+  late final TextEditingController _metodeMakamCtrl;
+  late final TextEditingController _jamMakamCtrl;
+  late final TextEditingController _tempatMakamCtrl;
+  late final TextEditingController _ketCtrl;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tglWafat = DateTime.tryParse(widget.log.tanggalMutasi) ?? DateTime.now();
+    _tglMakam = widget.log.tanggalPemakaman != null
+        ? DateTime.tryParse(widget.log.tanggalPemakaman!)
+        : null;
+    _jamWafatCtrl = TextEditingController(text: widget.log.jamMeninggal ?? '');
+    _tempatWafatCtrl =
+        TextEditingController(text: widget.log.tempatMeninggal ?? '');
+    _metodeMakamCtrl =
+        TextEditingController(text: widget.log.metodePemakaman ?? '');
+    _jamMakamCtrl = TextEditingController(text: widget.log.jamPemakaman ?? '');
+    _tempatMakamCtrl =
+        TextEditingController(text: widget.log.tempatPemakaman ?? '');
+    _ketCtrl = TextEditingController(text: widget.log.keterangan);
+  }
+
+  @override
+  void dispose() {
+    _jamWafatCtrl.dispose();
+    _tempatWafatCtrl.dispose();
+    _metodeMakamCtrl.dispose();
+    _jamMakamCtrl.dispose();
+    _tempatMakamCtrl.dispose();
+    _ketCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickTime(TextEditingController ctrl) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+    if (picked != null) {
+      final hh = picked.hour.toString().padLeft(2, '0');
+      final mm = picked.minute.toString().padLeft(2, '0');
+      ctrl.text = '$hh:$mm';
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await ref.read(mutasiDaoProvider).updateDetailKematian(
+            mutasiId: widget.log.id,
+            tanggalMutasi: DataNormalizer.toIsoDate(_tglWafat),
+            jamMeninggal: _jamWafatCtrl.text.trim().isNotEmpty
+                ? _jamWafatCtrl.text.trim()
+                : null,
+            tempatMeninggal: _tempatWafatCtrl.text.trim().isNotEmpty
+                ? _tempatWafatCtrl.text.trim()
+                : null,
+            metodePemakaman: _metodeMakamCtrl.text.trim().isNotEmpty
+                ? _metodeMakamCtrl.text.trim()
+                : null,
+            tanggalPemakaman: _tglMakam != null
+                ? DataNormalizer.toIsoDate(_tglMakam!)
+                : null,
+            jamPemakaman: _jamMakamCtrl.text.trim().isNotEmpty
+                ? _jamMakamCtrl.text.trim()
+                : null,
+            tempatPemakaman: _tempatMakamCtrl.text.trim().isNotEmpty
+                ? _tempatMakamCtrl.text.trim()
+                : null,
+            keterangan: _ketCtrl.text,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Detail wafat & pemakaman diperbarui.')),
+        );
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CozySheetBody(
+      title: 'Edit Detail Wafat & Pemakaman',
+      subtitle: widget.namaWarga,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _tglWafat,
+                firstDate: DateTime(1950),
+                lastDate: DateTime.now().add(const Duration(days: 30)),
+              );
+              if (picked != null) setState(() => _tglWafat = picked);
+            },
+            borderRadius: BorderRadius.circular(14),
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Tanggal Meninggal',
+                suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+              ),
+              child: Text(
+                DataNormalizer.formatDateId(DataNormalizer.toIsoDate(_tglWafat)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _jamWafatCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Jam Wafat',
+                    hintText: '06:30',
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.access_time_rounded, size: 18),
+                      tooltip: 'Pilih jam',
+                      onPressed: () => _pickTime(_jamWafatCtrl),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _tempatWafatCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tempat Wafat',
+                    hintText: 'RS / Rumah',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _tglMakam ?? _tglWafat,
+                      firstDate: DateTime(1950),
+                      lastDate: DateTime.now().add(const Duration(days: 60)),
+                    );
+                    if (picked != null) setState(() => _tglMakam = picked);
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Tanggal Pemakaman',
+                      suffixIcon: _tglMakam != null
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              tooltip: 'Kosongkan',
+                              onPressed: () => setState(() => _tglMakam = null),
+                            )
+                          : const Icon(Icons.calendar_today_outlined, size: 18),
+                    ),
+                    child: Text(
+                      _tglMakam == null
+                          ? 'Belum ditentukan'
+                          : DataNormalizer.formatDateId(
+                              DataNormalizer.toIsoDate(_tglMakam!),
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _jamMakamCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Jam Pemakaman',
+                    hintText: '14:00',
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.access_time_rounded, size: 18),
+                      tooltip: 'Pilih jam',
+                      onPressed: () => _pickTime(_jamMakamCtrl),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _metodeMakamCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Metode',
+                    hintText: 'Dimakamkan / Dikremasi',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _tempatMakamCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Lokasi Pemakaman',
+                    hintText: 'TPU Setempat',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ketCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Keterangan (Opsional)',
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Menyimpan...' : 'Simpan Perubahan'),
           ),
         ],
       ),

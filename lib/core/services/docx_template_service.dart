@@ -16,13 +16,52 @@ import '../utils/data_normalizer.dart';
 
 /// Mesin pemroses Multi-Template Microsoft Word (`.docx`) di Worker Isolate.
 /// Menggabungkan XML split runs `<w:r>` agar placeholder `{nama}`, `{nomor_surat}`,
-/// dan `{custom1..N}` selalu tersuntik dengan utuh.
+/// `{hari_pemakaman}`, `{$nama_field}` (custom bebas), dan `{custom1..N}` selalu
+/// tersuntik dengan utuh di body, header, maupun footer dokumen.
 class DocxTemplateService {
   DocxTemplateService._();
 
-  static final RegExp _placeholderRegex = RegExp(r'\{([<>]{0,2}[a-zA-Z0-9_]+)\}');
+  /// Mendukung:
+  /// - Standar: `{nama}`, `{hari_pemakaman}`, `{<>nomor_surat}`
+  /// - Custom ber-prefix `$`: `{$nama_pelapor}`, `{$Tujuan Surat}`, `{<>$judul_bebas}`
+  /// - Custom legacy: `{custom1}`, `{custom_tujuan}`
+  static final RegExp _placeholderRegex = RegExp(
+    r'\{([<>]{0,2})(\$[a-zA-Z0-9_ ]+|[a-zA-Z0-9_]+)\}',
+  );
 
-  /// Memindai seluruh placeholder `{...}` unik yang terdapat di `word/document.xml`.
+  static bool _isTargetXmlEntry(String name) {
+    return name == 'word/document.xml' ||
+        (name.startsWith('word/header') && name.endsWith('.xml')) ||
+        (name.startsWith('word/footer') && name.endsWith('.xml'));
+  }
+
+  /// Menentukan apakah sebuah placeholder adalah kolom isian bebas kustom
+  /// (berawalan `$` seperti `$nama_pelapor`, atau format lama `custom...`).
+  static bool isCustomPlaceholder(String key) {
+    final trimmed = key.trim();
+    return trimmed.startsWith(r'$') ||
+        trimmed.toLowerCase().startsWith('custom');
+  }
+
+  /// Mengubah key placeholder kustom menjadi label form yang ramah dibaca manusia.
+  /// Contoh: `$nama_pelapor` -> `Nama Pelapor`, `custom1` -> `Custom 1`.
+  static String formatCustomLabel(String key) {
+    var cleaned = key.trim();
+    if (cleaned.startsWith(r'$')) {
+      cleaned = cleaned.substring(1).trim();
+    }
+    cleaned = cleaned.replaceAll(RegExp(r'[_\s]+'), ' ').trim();
+    // Pisahkan akhiran angka pada format lama `custom1` -> `custom 1`
+    cleaned = cleaned.replaceAllMapped(
+      RegExp(r'^([a-zA-Z]+)(\d+)$'),
+      (m) => '${m.group(1)} ${m.group(2)}',
+    );
+    if (cleaned.isEmpty) return 'Isian Kustom';
+    return DataNormalizer.toTitleCase(cleaned);
+  }
+
+  /// Memindai seluruh placeholder `{...}` unik yang terdapat di `document.xml`,
+  /// `header*.xml`, dan `footer*.xml` (mempertahankan urutan kemunculan).
   static Future<List<String>> scanPlaceholders(Uint8List docxBytes) {
     return Isolate.run(() {
       final archive = ZipDecoder().decodeBytes(docxBytes);
@@ -33,21 +72,29 @@ class DocxTemplateService {
         );
       }
 
-      final xmlStr = utf8.decode(docFile.content as List<int>);
-      final doc = XmlDocument.parse(xmlStr);
-      final found = <String>{};
+      final found = <String>[];
+      final seenLower = <String>{};
 
-      for (final para in doc.findAllElements('w:p')) {
-        final fullText =
-            para.findAllElements('w:t').map((e) => e.innerText).join();
-        for (final match in _placeholderRegex.allMatches(fullText)) {
-          final rawKey = match.group(1) ?? '';
-          final cleaned = rawKey.replaceFirst(RegExp(r'^[<>]+'), '');
-          if (cleaned.isNotEmpty) found.add(cleaned);
+      for (final file in archive) {
+        if (!file.isFile || !_isTargetXmlEntry(file.name)) continue;
+        final xmlStr = utf8.decode(file.content as List<int>);
+        final doc = XmlDocument.parse(xmlStr);
+
+        for (final para in doc.findAllElements('w:p')) {
+          final fullText =
+              para.findAllElements('w:t').map((e) => e.innerText).join();
+          for (final match in _placeholderRegex.allMatches(fullText)) {
+            final rawKey = (match.group(2) ?? '').trim();
+            if (rawKey.isEmpty) continue;
+            final norm = rawKey.toLowerCase();
+            if (seenLower.add(norm)) {
+              found.add(rawKey);
+            }
+          }
         }
       }
 
-      return found.toList()..sort();
+      return found;
     });
   }
 
@@ -64,9 +111,7 @@ class DocxTemplateService {
         if (!file.isFile) continue;
         final contentBytes = file.content as List<int>;
 
-        if (file.name == 'word/document.xml' ||
-            file.name.startsWith('word/header') && file.name.endsWith('.xml') ||
-            file.name.startsWith('word/footer') && file.name.endsWith('.xml')) {
+        if (_isTargetXmlEntry(file.name)) {
           final xmlStr = utf8.decode(contentBytes);
           final renderedXml = _replaceInWordXml(xmlStr, values);
           final encoded = utf8.encode(renderedXml);
@@ -87,7 +132,7 @@ class DocxTemplateService {
   static String _replaceInWordXml(String xmlStr, Map<String, String> values) {
     final doc = XmlDocument.parse(xmlStr);
     final lowerMap = {
-      for (final e in values.entries) e.key.toLowerCase(): e.value,
+      for (final e in values.entries) e.key.trim().toLowerCase(): e.value,
     };
 
     for (final para in doc.findAllElements('w:p')) {
@@ -99,17 +144,14 @@ class DocxTemplateService {
 
       String? desiredAlign;
       final replaced = combined.replaceAllMapped(_placeholderRegex, (m) {
-        final token = m.group(1) ?? '';
-        var key = token;
-        if (token.startsWith('<>')) {
+        final alignPrefix = m.group(1) ?? '';
+        final key = (m.group(2) ?? '').trim();
+        if (alignPrefix == '<>') {
           desiredAlign = 'center';
-          key = token.substring(2);
-        } else if (token.startsWith('<')) {
+        } else if (alignPrefix == '<') {
           desiredAlign = 'left';
-          key = token.substring(1);
-        } else if (token.startsWith('>')) {
+        } else if (alignPrefix == '>') {
           desiredAlign = 'right';
-          key = token.substring(1);
         }
         return lowerMap[key.toLowerCase()] ?? m.group(0)!;
       });
@@ -163,7 +205,8 @@ class DocxTemplateService {
     return file.path;
   }
 
-  /// Membangun peta placeholder lengkap dari profil warga, wilayah, nomor surat, dan field kustom.
+  /// Membangun peta placeholder lengkap dari profil warga, wilayah, nomor surat,
+  /// data wafat/pemakaman, dan field kustom (`{$...}` / `{custom...}`).
   static Map<String, String> buildFieldMap({
     required WargaDetailDto detail,
     required ProfilWilayah profil,
@@ -174,29 +217,87 @@ class DocxTemplateService {
   }) {
     final ref = now ?? DateTime.now();
     final w = detail.warga;
-    final age = AgeCalculator.calculateFromIso(w.tanggalLahir);
     final hariIni = DukcapilConstants.hariIndonesia[ref.weekday - 1];
     final tglHariIni = DataNormalizer.formatDateId(DataNormalizer.toIsoDate(ref));
 
-    // Ambil data kematian bila ada pada riwayat mutasi
+    // Ambil data kematian terbaru bila ada pada riwayat mutasi
     final deathLog = detail.mutasiHistory
         .where((m) => m.jenisMutasi == JenisMutasi.meninggal)
         .firstOrNull;
     final deathDate =
         deathLog != null ? DateTime.tryParse(deathLog.tanggalMutasi) : null;
+    final burialDate = deathLog?.tanggalPemakaman != null
+        ? DateTime.tryParse(deathLog!.tanggalPemakaman!)
+        : null;
+
+    // Untuk warga meninggal, hitung usia pada tanggal wafat (bukan terus bertambah setiap tahun)
+    final age = AgeCalculator.calculateFromIso(
+      w.tanggalLahir,
+      referenceIso: w.statusAktif == StatusAktif.meninggal
+          ? deathLog?.tanggalMutasi
+          : DataNormalizer.toIsoDate(ref),
+    );
+
+    final rtVal = detail.rtEfektif.isNotEmpty ? detail.rtEfektif : profil.defaultRt;
+    final rwVal = detail.rwEfektif.isNotEmpty ? detail.rwEfektif : profil.defaultRw;
+    final kelVal = detail.kelurahanEfektif.isNotEmpty
+        ? detail.kelurahanEfektif
+        : profil.defaultKelurahan;
+    final kecVal = detail.kecamatanEfektif.isNotEmpty
+        ? detail.kecamatanEfektif
+        : profil.defaultKecamatan;
+    final kabVal = detail.kabupatenEfektif.isNotEmpty
+        ? detail.kabupatenEfektif
+        : profil.defaultKabupaten;
+    final provVal = detail.provinsiEfektif.isNotEmpty
+        ? detail.provinsiEfektif
+        : profil.defaultProvinsi;
+
+    final tglLahirStr = DataNormalizer.formatDateId(w.tanggalLahir);
+    final ttlStr = w.tempatLahir.trim().isNotEmpty
+        ? '${w.tempatLahir.trim()}, $tglLahirStr'
+        : tglLahirStr;
+
+    final alamatLengkapParts = <String>[
+      if (detail.alamatEfektif.trim().isNotEmpty) detail.alamatEfektif.trim(),
+      if (rtVal.isNotEmpty || rwVal.isNotEmpty)
+        'RT ${rtVal.isEmpty ? "-" : rtVal}/RW ${rwVal.isEmpty ? "-" : rwVal}',
+      if (kelVal.isNotEmpty) 'Kel. $kelVal',
+      if (kecVal.isNotEmpty) 'Kec. $kecVal',
+      if (kabVal.isNotEmpty) kabVal,
+      if (provVal.isNotEmpty) provVal,
+    ];
+
+    final tglMeninggalStr = deathLog != null
+        ? DataNormalizer.formatDateId(deathLog.tanggalMutasi)
+        : '-';
+    final tglPemakamanStr = deathLog?.tanggalPemakaman != null &&
+            deathLog!.tanggalPemakaman!.isNotEmpty
+        ? DataNormalizer.formatDateId(deathLog.tanggalPemakaman)
+        : '-';
 
     final map = <String, String>{
+      // Nomor & Tanggal Surat
       'nomor_surat': nomorSurat,
       'no_surat': nomorSurat,
       'keperluan': keperluan,
+      'hari_ini': hariIni,
+      'tgl_hari_ini': tglHariIni,
+      'tanggal_hari_ini': tglHariIni,
+      'tanggal_surat': tglHariIni,
+
+      // Biodata Warga
       'nama': w.nama,
       'nik': w.nik,
+      'nik_spasi': DataNormalizer.formatIdSpaced(w.nik),
       'no_kk': w.noKk ?? '-',
+      'no_kk_spasi':
+          w.noKk != null ? DataNormalizer.formatIdSpaced(w.noKk) : '-',
       'jenis_kelamin': w.jenisKelamin,
       'tempat_lahir': w.tempatLahir,
-      'tanggal_lahir': DataNormalizer.formatDateId(w.tanggalLahir),
-      'tgl_lahir': DataNormalizer.formatDateId(w.tanggalLahir),
-      'ttl': '${w.tempatLahir}, ${DataNormalizer.formatDateId(w.tanggalLahir)}',
+      'tanggal_lahir': tglLahirStr,
+      'tgl_lahir': tglLahirStr,
+      'ttl': ttlStr,
       'umur': age?.toShortString() ?? '-',
       'umur_lengkap': age?.toLongString() ?? '-',
       'golongan_darah': w.golonganDarah,
@@ -209,44 +310,53 @@ class DocxTemplateService {
       'no_telepon': w.noTelepon,
       'nama_ayah': w.namaAyah,
       'nama_ibu': w.namaIbu,
+      'status_domisili': w.statusDomisili == StatusDomisili.domisili
+          ? 'Domisili'
+          : 'Non-Domisili (Merantau)',
+      'jenis_hunian': JenisHunian.labelOf(w.jenisHunian),
+
+      // Alamat & Wilayah
       'alamat': detail.alamatEfektif,
-      'rt': detail.rtEfektif.isNotEmpty ? detail.rtEfektif : profil.defaultRt,
-      'rw': detail.rwEfektif.isNotEmpty ? detail.rwEfektif : profil.defaultRw,
-      'kelurahan': detail.kelurahanEfektif.isNotEmpty
-          ? detail.kelurahanEfektif
-          : profil.defaultKelurahan,
-      'kecamatan': detail.kecamatanEfektif.isNotEmpty
-          ? detail.kecamatanEfektif
-          : profil.defaultKecamatan,
-      'kabupaten': detail.kabupatenEfektif.isNotEmpty
-          ? detail.kabupatenEfektif
-          : profil.defaultKabupaten,
-      'provinsi': detail.provinsiEfektif.isNotEmpty
-          ? detail.provinsiEfektif
-          : profil.defaultProvinsi,
+      'alamat_lengkap': alamatLengkapParts.join(', '),
+      'rt': rtVal,
+      'rw': rwVal,
+      'kelurahan': kelVal,
+      'kecamatan': kecVal,
+      'kabupaten': kabVal,
+      'provinsi': provVal,
       'alamat_luar': w.alamatLuar,
       'nama_wilayah': profil.namaWilayah,
-      'hari_ini': hariIni,
-      'tgl_hari_ini': tglHariIni,
-      'tanggal_surat': tglHariIni,
+
+      // Data Kematian & Pemakaman
       'hari_meninggal': deathDate != null
           ? DukcapilConstants.hariIndonesia[deathDate.weekday - 1]
           : '-',
-      'tgl_meninggal': deathLog != null
-          ? DataNormalizer.formatDateId(deathLog.tanggalMutasi)
+      'tgl_meninggal': tglMeninggalStr,
+      'tanggal_meninggal': tglMeninggalStr,
+      'jam_meninggal': (deathLog?.jamMeninggal?.isNotEmpty == true)
+          ? deathLog!.jamMeninggal!
           : '-',
-      'jam_meninggal': deathLog?.jamMeninggal ?? '-',
-      'tempat_meninggal': deathLog?.tempatMeninggal ?? '-',
-      'metode_pemakaman': deathLog?.metodePemakaman ?? '-',
-      'tgl_pemakaman': deathLog?.tanggalPemakaman != null
-          ? DataNormalizer.formatDateId(deathLog!.tanggalPemakaman)
+      'tempat_meninggal': (deathLog?.tempatMeninggal?.isNotEmpty == true)
+          ? deathLog!.tempatMeninggal!
           : '-',
-      'jam_pemakaman': deathLog?.jamPemakaman ?? '-',
-      'tempat_pemakaman': deathLog?.tempatPemakaman ?? '-',
+      'metode_pemakaman': (deathLog?.metodePemakaman?.isNotEmpty == true)
+          ? deathLog!.metodePemakaman!
+          : '-',
+      'hari_pemakaman': burialDate != null
+          ? DukcapilConstants.hariIndonesia[burialDate.weekday - 1]
+          : '-',
+      'tgl_pemakaman': tglPemakamanStr,
+      'tanggal_pemakaman': tglPemakamanStr,
+      'jam_pemakaman': (deathLog?.jamPemakaman?.isNotEmpty == true)
+          ? deathLog!.jamPemakaman!
+          : '-',
+      'tempat_pemakaman': (deathLog?.tempatPemakaman?.isNotEmpty == true)
+          ? deathLog!.tempatPemakaman!
+          : '-',
     };
 
     for (final entry in customFields.entries) {
-      map[entry.key] = entry.value;
+      map[entry.key.trim()] = entry.value;
     }
     return map;
   }

@@ -265,7 +265,7 @@ class _TemplateListTab extends ConsumerWidget {
                     icon: Icons.description_outlined,
                     title: 'Belum ada template surat .docx',
                     subtitle:
-                        'Unggah template Word berisi placeholder seperti {nomor_surat}, {nama}, {nik}, {alamat}, {tgl_hari_ini}, atau {custom1}.',
+                        'Unggah template Word berisi placeholder seperti {nomor_surat}, {nama}, {nik}, {hari_pemakaman}, atau {\$nama_pelapor}.',
                     actionLabel: 'Unggah Template .docx',
                     onAction: onUpload,
                   ),
@@ -517,7 +517,7 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
     if (mounted) setState(() => _loading = false);
   }
 
-  void _selectTemplate(DocxTemplateRow tpl) {
+  Future<void> _selectTemplate(DocxTemplateRow tpl) async {
     for (final ctrl in _customCtrls.values) {
       ctrl.dispose();
     }
@@ -525,15 +525,29 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
 
     List<String> phs;
     try {
-      phs = (jsonDecode(tpl.placeholdersJson) as List)
-          .map((e) => e.toString())
-          .toList();
+      // Pindai langsung file .docx bila ada agar placeholder {$nama_field} / header-footer selalu akurat
+      final f = File(tpl.filePath);
+      if (await f.exists()) {
+        final bytes = await f.readAsBytes();
+        phs = await DocxTemplateService.scanPlaceholders(bytes);
+      } else {
+        phs = (jsonDecode(tpl.placeholdersJson) as List)
+            .map((e) => e.toString())
+            .toList();
+      }
     } catch (_) {
-      phs = const [];
+      try {
+        phs = (jsonDecode(tpl.placeholdersJson) as List)
+            .map((e) => e.toString())
+            .toList();
+      } catch (_) {
+        phs = const [];
+      }
     }
 
+    if (!mounted) return;
     for (final ph in phs) {
-      if (ph.toLowerCase().startsWith('custom')) {
+      if (DocxTemplateService.isCustomPlaceholder(ph)) {
         _customCtrls[ph] = TextEditingController();
       }
     }
@@ -705,7 +719,10 @@ class _BuatSuratSheetState extends ConsumerState<BuatSuratSheet> {
                           TextField(
                             controller: entry.value,
                             decoration: InputDecoration(
-                              labelText: 'Isian Tambahan ({${entry.key}})',
+                              labelText: DocxTemplateService.formatCustomLabel(
+                                entry.key,
+                              ),
+                              hintText: 'Isi untuk {${entry.key}}',
                             ),
                           ),
                         ],
@@ -753,20 +770,26 @@ const List<_CommandDocGroup> _docxCommandGroups = [
       _CommandDocItem('{nomor_surat}', 'Nomor surat otomatis (alias: {no_surat})'),
       _CommandDocItem('{keperluan}', 'Keperluan / keterangan saat buat surat'),
       _CommandDocItem('{hari_ini}', 'Nama hari saat ini (mis. Selasa)'),
-      _CommandDocItem('{tgl_hari_ini}', 'Tanggal surat (alias: {tanggal_surat})'),
+      _CommandDocItem(
+        '{tgl_hari_ini}',
+        'Tanggal surat (alias: {tanggal_hari_ini}, {tanggal_surat})',
+      ),
     ],
   ),
   _CommandDocGroup(
     'BIODATA WARGA',
     [
       _CommandDocItem('{nama}', 'Nama lengkap warga'),
-      _CommandDocItem('{nik}', 'NIK 16 digit'),
-      _CommandDocItem('{no_kk}', 'Nomor KK 16 digit (atau - jika tanpa KK)'),
+      _CommandDocItem('{nik}', 'NIK 16 digit (atau {nik_spasi} untuk format 6-6-4)'),
+      _CommandDocItem(
+        '{no_kk}',
+        'Nomor KK 16 digit (atau {no_kk_spasi} untuk format 6-6-4)',
+      ),
       _CommandDocItem('{jenis_kelamin}', 'Laki-laki / Perempuan'),
       _CommandDocItem('{tempat_lahir}', 'Tempat lahir'),
       _CommandDocItem('{tgl_lahir}', 'Tanggal lahir (alias: {tanggal_lahir})'),
       _CommandDocItem('{ttl}', 'Tempat, Tanggal Lahir'),
-      _CommandDocItem('{umur}', 'Usia ringkas (mis. 31 thn)'),
+      _CommandDocItem('{umur}', 'Usia ringkas (otomatis pada tgl wafat jika meninggal)'),
       _CommandDocItem('{umur_lengkap}', 'Usia lengkap tahun, bulan, hari'),
       _CommandDocItem('{golongan_darah}', 'Golongan darah'),
       _CommandDocItem('{agama}', 'Agama'),
@@ -778,12 +801,18 @@ const List<_CommandDocGroup> _docxCommandGroups = [
       _CommandDocItem('{no_telepon}', 'Nomor telepon / WhatsApp'),
       _CommandDocItem('{nama_ayah}', 'Nama ayah'),
       _CommandDocItem('{nama_ibu}', 'Nama ibu'),
+      _CommandDocItem('{status_domisili}', 'Domisili / Non-Domisili (Merantau)'),
+      _CommandDocItem('{jenis_hunian}', 'Rumah Tetap / Kontrak / Kos / Menumpang'),
     ],
   ),
   _CommandDocGroup(
     'ALAMAT & WILAYAH',
     [
-      _CommandDocItem('{alamat}', 'Alamat domisili efektif'),
+      _CommandDocItem('{alamat}', 'Alamat domisili efektif (jalan / gang)'),
+      _CommandDocItem(
+        '{alamat_lengkap}',
+        'Alamat gabungan lengkap (Alamat, RT/RW, Kel, Kec, Kab, Prov)',
+      ),
       _CommandDocItem('{rt}', 'RT 3 digit (mis. 001)'),
       _CommandDocItem('{rw}', 'RW 3 digit (mis. 005)'),
       _CommandDocItem('{kelurahan}', 'Kelurahan / Desa'),
@@ -797,22 +826,37 @@ const List<_CommandDocGroup> _docxCommandGroups = [
   _CommandDocGroup(
     'KEMATIAN & PEMAKAMAN',
     [
-      _CommandDocItem('{hari_meninggal}', 'Hari wafat'),
-      _CommandDocItem('{tgl_meninggal}', 'Tanggal wafat'),
+      _CommandDocItem('{hari_meninggal}', 'Hari wafat (otomatis dari tgl meninggal)'),
+      _CommandDocItem('{tgl_meninggal}', 'Tanggal wafat (alias: {tanggal_meninggal})'),
       _CommandDocItem('{jam_meninggal}', 'Jam meninggal'),
       _CommandDocItem('{tempat_meninggal}', 'Tempat meninggal'),
-      _CommandDocItem('{metode_pemakaman}', 'Metode pemakaman'),
-      _CommandDocItem('{tgl_pemakaman}', 'Tanggal pemakaman'),
+      _CommandDocItem('{metode_pemakaman}', 'Metode pemakaman (Dimakamkan/Dikremasi)'),
+      _CommandDocItem(
+        '{hari_pemakaman}',
+        'Hari pemakaman (otomatis dari tgl pemakaman)',
+      ),
+      _CommandDocItem(
+        '{tgl_pemakaman}',
+        'Tanggal pemakaman (alias: {tanggal_pemakaman})',
+      ),
       _CommandDocItem('{jam_pemakaman}', 'Jam pemakaman'),
       _CommandDocItem('{tempat_pemakaman}', 'Tempat / TPU pemakaman'),
     ],
   ),
   _CommandDocGroup(
-    'INPUT BEBAS KUSTOM & PERATAAN',
+    'INPUT KUSTOM (PREFIX \$) & PERATAAN',
     [
       _CommandDocItem(
+        '{\$nama_field}',
+        'Input bebas bernama kustom (mis. {\$nama_pelapor}, {\$Tujuan Surat}) -> otomatis jadi label form rapi',
+      ),
+      _CommandDocItem(
+        '{\$hubungan_pelapor}',
+        'Contoh input kustom lainnya (pakai garis bawah atau spasi)',
+      ),
+      _CommandDocItem(
         '{custom1}',
-        'Kolom input bebas (bisa {custom2}, {custom_tujuan}, dll.)',
+        'Format kustom lama tetap didukung ({custom1}, {custom2}, dll.)',
       ),
       _CommandDocItem('{<nama}', 'Perataan paragraf rata kiri (left)'),
       _CommandDocItem('{>tgl_hari_ini}', 'Perataan paragraf rata kanan (right)'),

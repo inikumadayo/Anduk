@@ -275,6 +275,16 @@ class LegacyKDatabaseImporter {
                       _str(w, ['metode_pemakaman', 'metodePemakaman']),
                     ),
                   ),
+                  tanggalPemakaman: Value(
+                    _normalizeDate(
+                      _str(w, ['tanggal_pemakaman', 'tgl_pemakaman', 'tanggalPemakaman']),
+                    ),
+                  ),
+                  jamPemakaman: Value(
+                    _nullIfEmpty(
+                      _str(w, ['jam_pemakaman', 'jamPemakaman']),
+                    ),
+                  ),
                   tempatPemakaman: Value(
                     _nullIfEmpty(
                       _str(w, ['tempat_pemakaman', 'tempatPemakaman']),

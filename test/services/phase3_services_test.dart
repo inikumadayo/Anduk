@@ -226,6 +226,138 @@ void main() {
     expect(outXml, contains('w:val="center"'));
   });
 
+  test('DocxTemplateService mendukung {\$nama_field}, {hari_pemakaman}, header scan, & updateDetailKematian', () async {
+    expect(DocxTemplateService.isCustomPlaceholder(r'$nama_pelapor'), isTrue);
+    expect(DocxTemplateService.isCustomPlaceholder(r'$Tujuan Surat'), isTrue);
+    expect(DocxTemplateService.isCustomPlaceholder('custom1'), isTrue);
+    expect(DocxTemplateService.isCustomPlaceholder('nama'), isFalse);
+
+    expect(
+      DocxTemplateService.formatCustomLabel(r'$nama_pelapor'),
+      'Nama Pelapor',
+    );
+    expect(
+      DocxTemplateService.formatCustomLabel(r'$Tujuan Surat'),
+      'Tujuan Surat',
+    );
+    expect(DocxTemplateService.formatCustomLabel('custom1'), 'Custom 1');
+
+    // Buat warga & catat mutasi meninggal lalu lengkapi tanggal & jam pemakaman
+    final wargaId = await db.wargaDao.insertWargaTransactional(
+      kartuKeluarga: KartuKeluargaTableCompanion.insert(
+        noKk: '3402010101000088',
+        alamat: const Value('Jl. Kenanga No. 8'),
+        rt: const Value('002'),
+        rw: const Value('004'),
+        kelurahan: const Value('Sukamaju'),
+      ),
+      warga: WargaTableCompanion.insert(
+        nik: '3402010101500088',
+        noKk: const Value('3402010101000088'),
+        nama: 'Mbah Karso',
+        jenisKelamin: 'Laki-laki',
+        tanggalLahir: '1950-01-01',
+      ),
+    );
+
+    final mutRes = await db.mutasiDao.catatMutasiWarga(
+      wargaId: wargaId,
+      jenisMutasi: JenisMutasi.meninggal,
+      tanggalMutasi: '2026-12-19', // Sabtu
+      jamMeninggal: '05:15',
+      tempatMeninggal: 'RSUD Bantul',
+    );
+
+    await db.mutasiDao.updateDetailKematian(
+      mutasiId: mutRes.mutasiId,
+      tanggalMutasi: '2026-12-19',
+      jamMeninggal: '05:15',
+      tempatMeninggal: 'RSUD Bantul',
+      metodePemakaman: 'Dimakamkan',
+      tanggalPemakaman: '2026-12-20', // Minggu
+      jamPemakaman: '14:00',
+      tempatPemakaman: 'TPU Sukamaju',
+    );
+
+    final detail = await db.wargaDao.watchWargaDetail(wargaId).first;
+    expect(detail, isNotNull);
+
+    final fields = DocxTemplateService.buildFieldMap(
+      detail: detail!,
+      profil: const ProfilWilayah(
+        namaWilayah: 'RT 002 / RW 004 Sukamaju',
+        defaultRt: '002',
+        defaultRw: '004',
+        defaultKelurahan: 'Sukamaju',
+      ),
+      nomorSurat: '001/RT.002/XII/2026',
+      keperluan: 'Berita Leleyu',
+      customFields: const {
+        r'$nama_pelapor': 'Slamet Raharjo',
+        r'$Hubungan Pelapor': 'Anak Kandung',
+      },
+      now: DateTime(2028, 1, 1), // 2 tahun kemudian -> usia tetap pada tanggal wafat (76 thn)!
+    );
+
+    expect(fields['hari_meninggal'], 'Sabtu');
+    expect(fields['tgl_meninggal'], '19 Desember 2026');
+    expect(fields['tanggal_meninggal'], '19 Desember 2026');
+    expect(fields['hari_pemakaman'], 'Minggu');
+    expect(fields['tgl_pemakaman'], '20 Desember 2026');
+    expect(fields['tanggal_pemakaman'], '20 Desember 2026');
+    expect(fields['jam_pemakaman'], '14:00');
+    expect(fields['tempat_pemakaman'], 'TPU Sukamaju');
+    expect(fields['umur'], '76 tahun');
+    expect(fields['ttl'], '1 Januari 1950'); // Tanpa koma liar saat tempatLahir kosong
+    expect(fields['nik_spasi'], '340201 · 010150 · 0088');
+
+    // Uji scan & render {$nama_pelapor} di body + header1.xml
+    const bodyXml = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>Pemakaman: {hari_pemakaman}, {tgl_pemakaman} pukul {jam_pemakaman}</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Pelapor: {</w:t></w:r><w:r><w:t>\$nama_pelapor} ({&lt;&gt;\$Hubungan Pelapor})</w:t></w:r></w:p>
+  </w:body>
+</w:document>''';
+    const headerXml = '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:p><w:r><w:t>Kop: {\$kop_tambahan}</w:t></w:r></w:p>
+</w:hdr>''';
+
+    final arch = Archive()
+      ..addFile(ArchiveFile('word/document.xml', utf8.encode(bodyXml).length, utf8.encode(bodyXml)))
+      ..addFile(ArchiveFile('word/header1.xml', utf8.encode(headerXml).length, utf8.encode(headerXml)));
+    final docxBytes = Uint8List.fromList(ZipEncoder().encode(arch) ?? const []);
+
+    final scanned = await DocxTemplateService.scanPlaceholders(docxBytes);
+    expect(
+      scanned,
+      containsAll([
+        'hari_pemakaman',
+        'tgl_pemakaman',
+        'jam_pemakaman',
+        r'$nama_pelapor',
+        r'$Hubungan Pelapor',
+        r'$kop_tambahan',
+      ]),
+    );
+
+    final rendered = await DocxTemplateService.renderDocxBytes(
+      templateBytes: docxBytes,
+      values: {
+        ...fields,
+        r'$kop_tambahan': 'PANITIA KEMATIAN',
+      },
+    );
+    final outZip = ZipDecoder().decodeBytes(rendered);
+    final outDoc = utf8.decode(outZip.findFile('word/document.xml')!.content as List<int>);
+    final outHdr = utf8.decode(outZip.findFile('word/header1.xml')!.content as List<int>);
+    expect(outDoc, contains('Minggu, 20 Desember 2026 pukul 14:00'));
+    expect(outDoc, contains('Slamet Raharjo (Anak Kandung)'));
+    expect(outDoc, contains('w:val="center"'));
+    expect(outHdr, contains('PANITIA KEMATIAN'));
+  });
+
   test('Backup .anduk AES-256-GCM: Enkripsi, Tolak Password Salah, & Restore Penuh', () async {
     await prefs.saveProfilWilayah(
       const ProfilWilayah(

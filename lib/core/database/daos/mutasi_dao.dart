@@ -227,6 +227,32 @@ class MutasiDao extends DatabaseAccessor<AppDatabase> with _$MutasiDaoMixin {
     });
   }
 
+  /// Memperbarui detail kejadian kematian & pemakaman pada baris `log_mutasi` yang sudah ada.
+  Future<void> updateDetailKematian({
+    required int mutasiId,
+    required String tanggalMutasi,
+    String? jamMeninggal,
+    String? tempatMeninggal,
+    String? metodePemakaman,
+    String? tanggalPemakaman,
+    String? jamPemakaman,
+    String? tempatPemakaman,
+    String keterangan = '',
+  }) {
+    return (update(logMutasiTable)..where((t) => t.id.equals(mutasiId))).write(
+      LogMutasiTableCompanion(
+        tanggalMutasi: Value(tanggalMutasi),
+        jamMeninggal: Value(jamMeninggal),
+        tempatMeninggal: Value(tempatMeninggal),
+        metodePemakaman: Value(metodePemakaman),
+        tanggalPemakaman: Value(tanggalPemakaman),
+        jamPemakaman: Value(jamPemakaman),
+        tempatPemakaman: Value(tempatPemakaman),
+        keterangan: Value(keterangan.trim()),
+      ),
+    );
+  }
+
   /// Menetapkan Kepala Keluarga baru (misalnya setelah suksesi).
   Future<void> tunjukKepalaKeluargaBaru({required int newHeadWargaId}) {
     return (update(wargaTable)..where((t) => t.id.equals(newHeadWargaId)))
