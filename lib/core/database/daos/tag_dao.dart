@@ -100,4 +100,41 @@ class TagDao extends DatabaseAccessor<AppDatabase> with _$TagDaoMixin {
       }
     });
   }
+
+  /// Menambahkan satu atau beberapa tag ke banyak warga sekaligus tanpa menghapus tag lama.
+  Future<void> addTagsToWargaBulk(
+    Iterable<int> wargaIds,
+    Iterable<int> tagIds,
+  ) {
+    final wIds = wargaIds.toSet();
+    final tIds = tagIds.toSet();
+    if (wIds.isEmpty || tIds.isEmpty) return Future.value();
+    return transaction(() async {
+      for (final wargaId in wIds) {
+        for (final tagId in tIds) {
+          await into(wargaTagsTable).insert(
+            WargaTagsTableCompanion.insert(wargaId: wargaId, tagId: tagId),
+            mode: InsertMode.insertOrIgnore,
+          );
+        }
+      }
+    });
+  }
+
+  /// Melepas satu atau beberapa tag dari banyak warga sekaligus.
+  Future<int> removeTagsFromWargaBulk(
+    Iterable<int> wargaIds,
+    Iterable<int> tagIds,
+  ) {
+    final wIds = wargaIds.toSet();
+    final tIds = tagIds.toSet();
+    if (wIds.isEmpty || tIds.isEmpty) return Future.value(0);
+    return transaction(() async {
+      return (delete(wargaTagsTable)
+            ..where(
+              (t) => t.wargaId.isIn(wIds) & t.tagId.isIn(tIds),
+            ))
+          .go();
+    });
+  }
 }

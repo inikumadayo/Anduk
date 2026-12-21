@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
@@ -21,6 +22,7 @@ import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_sheet_shell.dart';
 import '../../shared/widgets/single_line_badge.dart';
+import '../../shared/widgets/tag_manager_sheet.dart';
 import 'warga_filter_sheet.dart';
 import 'warga_list_providers.dart';
 
@@ -36,6 +38,89 @@ class WargaListScreen extends ConsumerStatefulWidget {
 class _WargaListScreenState extends ConsumerState<WargaListScreen> {
   final _searchCtrl = TextEditingController();
   Timer? _debounce;
+  bool _selectionMode = false;
+  final Set<int> _selectedWargaIds = <int>{};
+
+  void _enterSelectionMode([int? initialWargaId]) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectionMode = true;
+      if (initialWargaId != null) {
+        _selectedWargaIds.add(initialWargaId);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedWargaIds.clear();
+    });
+  }
+
+  void _toggleSelectWarga(int id) {
+    setState(() {
+      if (!_selectedWargaIds.add(id)) {
+        _selectedWargaIds.remove(id);
+      }
+    });
+  }
+
+  void _toggleSelectAllVisible(List<WargaListItemDto> items) {
+    final visibleIds = items.map((e) => e.id).toSet();
+    final allSelected =
+        visibleIds.isNotEmpty && visibleIds.every(_selectedWargaIds.contains);
+    setState(() {
+      if (allSelected) {
+        _selectedWargaIds.removeAll(visibleIds);
+      } else {
+        _selectedWargaIds.addAll(visibleIds);
+      }
+    });
+  }
+
+  Future<void> _openBulkTagSheet({required bool isRemove}) async {
+    final targetIds = _selectedWargaIds.toList();
+    if (targetIds.isEmpty) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => TagAssignSheet(
+        scope: TagScope.warga,
+        initialTagIds: const {},
+        title: isRemove
+            ? 'Lepas Tag (${targetIds.length} Warga)'
+            : 'Tambah Tag (${targetIds.length} Warga)',
+        subtitle: isRemove
+            ? 'Pilih tag yang ingin dilepas dari warga terpilih.'
+            : 'Tag yang dipilih akan ditambahkan tanpa menghapus tag lama.',
+        confirmLabel: isRemove ? 'Lepas Tag' : 'Tambahkan Tag',
+        allowQuickCreate: !isRemove,
+        requireNonEmpty: true,
+        onSave: (tagIds) async {
+          final tagDao = ref.read(tagDaoProvider);
+          if (isRemove) {
+            await tagDao.removeTagsFromWargaBulk(targetIds, tagIds);
+          } else {
+            await tagDao.addTagsToWargaBulk(targetIds, tagIds);
+          }
+          if (!mounted) return;
+          _exitSelectionMode();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isRemove
+                    ? 'Tag berhasil dilepas dari ${targetIds.length} warga.'
+                    : 'Tag berhasil ditambahkan ke ${targetIds.length} warga.',
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -183,10 +268,21 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (ctx) => CozySheetBody(
-        title: 'Data Excel Warga',
-        subtitle: 'Impor data massal atau unduh template kolom siap isi',
+        title: 'Aksi Daftar Warga',
+        subtitle: 'Tag massal, impor Excel, atau unduh template kolom',
         child: CozyGroupedCard(
           children: [
+            CozyActionTile(
+              icon: Icons.checklist_rounded,
+              iconBg: c.tealSoft,
+              iconColor: c.teal,
+              title: 'Pilih Beberapa Warga (Tag Massal)',
+              subtitle: 'Tandai atau lepas tag pada banyak warga sekaligus',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _enterSelectionMode();
+              },
+            ),
             CozyActionTile(
               icon: Icons.file_upload_outlined,
               iconBg: c.accentSoft,
@@ -233,79 +329,165 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
       allTags,
       ageCategories: ageCategories,
     );
+    final visibleItems = listAsync.value ?? const <WargaListItemDto>[];
+    final allVisibleSelected = visibleItems.isNotEmpty &&
+        visibleItems.every((e) => _selectedWargaIds.contains(e.id));
 
-    return Scaffold(
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            // Header + Search Bar + Filter Button
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+    return PopScope(
+      canPop: !_selectionMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectionMode) _exitSelectionMode();
+      },
+      child: Scaffold(
+        bottomNavigationBar: _selectionMode
+            ? Container(
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  border: Border(top: BorderSide(color: c.border, width: 1)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                    child: Row(
                       children: [
                         Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Warga',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                                SingleLineBadge(
-                                  label: '${countAsync.value ?? 0} jiwa',
-                                  tone: BadgeTone.neutral,
-                                  compact: true,
-                                ),
-                              ],
-                            ),
-                          ),
-                          CozyIconButton(
-                            icon: Icons.print_outlined,
-                            tooltip: 'Cetak PDF / Export Excel',
-                            size: 38,
-                            onPressed: () =>
-                                context.push('/report?type=daftarWarga'),
-                          ),
-                          const SizedBox(width: 6),
-                          FilledButton.icon(
-                            onPressed: () => context.push('/warga/add'),
-                            icon: const Icon(Icons.add_rounded, size: 18),
+                          child: OutlinedButton.icon(
+                            onPressed: _selectedWargaIds.isEmpty
+                                ? null
+                                : () => _openBulkTagSheet(isRemove: true),
+                            icon: const Icon(Icons.label_off_outlined, size: 18),
                             label: const Text(
-                              'Tambah',
+                              'Lepas Tag',
                               maxLines: 1,
                               softWrap: false,
                             ),
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 0,
-                              ),
-                              minimumSize: const Size(0, 38),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _selectedWargaIds.isEmpty
+                                ? null
+                                : () => _openBulkTagSheet(isRemove: false),
+                            icon: const Icon(Icons.label_outline_rounded, size: 18),
+                            label: const Text(
+                              'Tambah Tag',
+                              maxLines: 1,
+                              softWrap: false,
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          CozyIconButton(
-                            icon: Icons.more_horiz_rounded,
-                            tooltip: 'Import & Template Excel',
-                            size: 38,
-                            onPressed: _showWargaExcelSheet,
-                          ),
+                        ),
                       ],
                     ),
+                  ),
+                ),
+              )
+            : null,
+        body: SafeArea(
+          child: CustomScrollView(
+            slivers: [
+              // Header + Search Bar + Filter Button
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_selectionMode)
+                        Row(
+                          children: [
+                            CozyIconButton(
+                              icon: Icons.close_rounded,
+                              tooltip: 'Keluar mode pilih',
+                              size: 38,
+                              onPressed: _exitSelectionMode,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                '${_selectedWargaIds.length} dipilih',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: visibleItems.isEmpty
+                                  ? null
+                                  : () => _toggleSelectAllVisible(visibleItems),
+                              child: Text(
+                                allVisibleSelected
+                                    ? 'Batal Semua'
+                                    : 'Pilih Semua',
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Warga',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineMedium,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  SingleLineBadge(
+                                    label: '${countAsync.value ?? 0} jiwa',
+                                    tone: BadgeTone.neutral,
+                                    compact: true,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            CozyIconButton(
+                              icon: Icons.print_outlined,
+                              tooltip: 'Cetak PDF / Export Excel',
+                              size: 38,
+                              onPressed: () =>
+                                  context.push('/report?type=daftarWarga'),
+                            ),
+                            const SizedBox(width: 6),
+                            FilledButton.icon(
+                              onPressed: () => context.push('/warga/add'),
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: const Text(
+                                'Tambah',
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 0,
+                                ),
+                                minimumSize: const Size(0, 38),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            CozyIconButton(
+                              icon: Icons.more_horiz_rounded,
+                              tooltip: 'Aksi Daftar Warga',
+                              size: 38,
+                              onPressed: _showWargaExcelSheet,
+                            ),
+                          ],
+                        ),
                     const SizedBox(height: 16),
 
                     // Search Bar + Filter Trigger
@@ -520,10 +702,16 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           final item = items[index];
+                          final isSelected = _selectedWargaIds.contains(item.id);
                           return _WargaListRow(
                             item: item,
                             showBottomDivider: index < items.length - 1,
-                            onTap: () => context.push('/warga/${item.id}'),
+                            selectionMode: _selectionMode,
+                            isSelected: isSelected,
+                            onLongPress: () => _enterSelectionMode(item.id),
+                            onTap: _selectionMode
+                                ? () => _toggleSelectWarga(item.id)
+                                : () => context.push('/warga/${item.id}'),
                           );
                         },
                         childCount: items.length,
@@ -580,6 +768,7 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -642,11 +831,17 @@ class _WargaListRow extends StatelessWidget {
     required this.item,
     required this.showBottomDivider,
     required this.onTap,
+    this.selectionMode = false,
+    this.isSelected = false,
+    this.onLongPress,
   });
 
   final WargaListItemDto item;
   final bool showBottomDivider;
   final VoidCallback onTap;
+  final bool selectionMode;
+  final bool isSelected;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -663,32 +858,61 @@ class _WargaListRow extends StatelessWidget {
       if (item.alamatEfektif.isNotEmpty) item.alamatEfektif,
     ];
 
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: avatarBg,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      DataNormalizer.initials(item.nama),
-                      style: TextStyle(
-                        color: avatarFg,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+    return Material(
+      color: selectionMode && isSelected
+          ? c.accentSoft.withValues(alpha: 0.42)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    if (selectionMode)
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: isSelected ? c.primary : c.surface,
+                          shape: BoxShape.circle,
+                          border: isSelected
+                              ? null
+                              : Border.all(color: c.border, width: 1.5),
+                        ),
+                        alignment: Alignment.center,
+                        child: isSelected
+                            ? Icon(
+                                Icons.check_rounded,
+                                size: 20,
+                                color: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? c.canvas
+                                    : Colors.white,
+                              )
+                            : null,
+                      )
+                    else
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: avatarBg,
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          DataNormalizer.initials(item.nama),
+                          style: TextStyle(
+                            color: avatarFg,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -741,6 +965,7 @@ class _WargaListRow extends StatelessWidget {
             ),
         ],
       ),
+    ),
     );
   }
 }

@@ -115,8 +115,8 @@ flowchart TD
   6. **Rekap Label / Tag Kustom**: Jumlah Warga dan KK pada setiap Tag buatan pengguna (misal *PKH, BLT, Lansia Tunggal*).
   7. **Tren Mutasi Bulanan / Tahunan**: Grafik perbandingan penambahan (`Lahir + Masuk`) vs pengurangan (`Pindah + Meninggal`) antar-bulan.
   - *Interaksi Drill-Down*: Mengetuk baris atau irisan grafik mana pun langsung membuka tab **Warga** atau **Keluarga** dengan kombinasi filter tersebut otomatis aktif.
-- **FR-04 Deteksi Kesehatan Data (*Data Audit Card*)**:
-  - Memberi indikator otomatis jika ditemukan data yang perlu dirapikan: *KK tanpa Kepala Keluarga aktif*, *Warga belum lengkap tanggal lahir*, atau *Pendatang Sementara yang melewati batas masa lapor/kontrak*.
+- **FR-04 Deteksi Kesehatan Data & Pengingat (*Unified Audit Card*)**:
+  - Menampilkan **1 kartu peringatan tenang** di Beranda (hanya jika ada item aktif) untuk: *KK tanpa Kepala Keluarga aktif*, *Pendatang Sementara yang melewati batas masa lapor/kontrak (`batas_lapor`)*, serta *Pengingat Backup `.anduk`* bila belum pernah backup atau sudah ≥ 30 hari sejak backup terakhir.
 
 ### 4.2 Direktori Warga, Klasifikasi Domisili & Input Pintar
 - **FR-05 Atribut Lengkap Warga**:
@@ -134,7 +134,8 @@ flowchart TD
 - **FR-07 Pengisian Cepat & Pintar**:
   - **Smart NIK Parser & Format Resmi Dukcapil**: Ekstraksi otomatis *Tanggal Lahir* dan *Jenis Kelamin* saat 16 digit NIK diketik, serta tampilan pemisahan NIK dan No. KK berformat resmi Dukcapil **`6-6-4`** (`320115 · 170895 · 0001`).
   - **Auto-Link KK**: Mengetik No. KK yang sudah ada otomatis menarik seluruh alamat domisili KK tersebut.
-  - **Import Excel / CSV Toleran (via menu `⋯` Tab Warga)**: Menu **`Import Excel Warga`** dan **`Unduh Template_Import_Warga.xlsx`** ditempatkan rapi di dalam bottom sheet tombol `⋯` pada Tab **Warga** (menjaga halaman *Cetak PDF & Export Excel* khusus untuk keluaran/laporan), lengkap dengan pemetaan sinonim otomatis (`"L"` → `"Laki-laki"`, `"SMA"` → `"SLTA/Sederajat"`, `RT "1"` → `"001"`), dan preview validasi baris demi baris.
+  - **Import Excel / CSV Toleran (via menu `⋯` Tab Warga)**: Menu **`Import Excel Warga`** dan **`Unduh Template_Import_Warga.xlsx`** ditempatkan rapi di dalam bottom sheet tombol `⋯` (*Aksi Daftar Warga*) pada Tab **Warga** (menjaga halaman *Cetak PDF & Export Excel* khusus untuk keluaran/laporan), lengkap dengan pemetaan sinonim otomatis (`"L"` → `"Laki-laki"`, `"SMA"` → `"SLTA/Sederajat"`, `RT "1"` → `"001"`), preview validasi baris demi baris, serta **update massal lengkap yang aman** (tidak menimpa field lama bila sel Excel dikosongkan).
+  - **Multi-Select Tag Massal & Pagination Daftar Warga**: Mendukung tekan-tahan baris atau menu `⋯ → Pilih Beberapa Warga (Tag Massal)` untuk menambah/melepas tag pada banyak warga sekaligus, serta tombol **`Muat Berikutnya`** (*pagination* per 300 baris) agar tetap ringan dan tidak terpotong pada wilayah besar (> 300 warga).
 - **FR-08 Kontak Cepat WhatsApp**: Tombol 1-klik di Detail Warga untuk menghubungi nomor telepon warga via WhatsApp/Telepon tanpa perlu menyimpan nomor ke kontak HP.
 
 ### 4.3 Manajemen Kartu Keluarga (KK) & Operasi Keluarga
@@ -171,7 +172,7 @@ flowchart TD
   1. **Laporan Rekapitulasi Statistik Demografi (*Buku Rekapitulasi Jumlah Penduduk*)**: Mencetak tabel ringkasan angka per RT/RW, kelompok usia L/P, pendidikan, pekerjaan, agama, dan mutasi dalam 1–2 halaman resmi **tanpa mengekspos NIK/nama pribadi warga**.
   2. **Laporan Daftar Warga / Buku Induk / Buku Penduduk Sementara** (sesuai filter aktif).
   3. **Laporan Rekapitulasi Kartu Keluarga** (grup per KK dengan anti-*orphan header*).
-  4. **Laporan Buku Mutasi Penduduk Bulanan/Tahunan** (format penambahan & pengurangan penduduk).
+  4. **Laporan Buku Mutasi Penduduk Bulanan/Tahunan** (dilengkapi pemilih **Bulan & Tahun** — *Semua Bulan (1 Tahun)* atau per bulan `Januari–Desember` — untuk PDF & Export Excel).
   5. **Laporan Buku Register Surat Keluar** (rekap surat pengantar/keterangan yang telah diterbitkan).
   6. **Lembar Biodata Warga / Kartu Keluarga Satuan**.
   7. **Daftar Distribusi SPPT PBB Tahunan** (format grup per Penerima atau daftar seluruh NOP, dilengkapi kolom status & tanda terima fisik).
@@ -196,7 +197,7 @@ flowchart TD
   2. **Enkripsi File Backup Eksternal (`.anduk`)**: Saat mengekspor file backup `.anduk` (untuk disimpan ke Google Drive atau dikirim lewat WhatsApp), arsip dienkripsi menggunakan **AES-256-GCM berbasis Password Backup** pilihan pengguna sehingga kebal terhadap kebocoran file di luar perangkat.
 - **FR-21 Bundel Backup `.anduk` & Auto-Snapshot**:
   - Memuat seluruh database (termasuk master objek PBB & riwayat SPPT tahunan), konfigurasi wilayah/modul serta **kategori usia kustom (`ageCategories`)** di dalam `settings.json`, **beserta seluruh file template `.docx`** dan checksum integritas data.
-  - Menyimpan *rolling snapshot* lokal terenkripsi tepat sebelum operasi hapus massal atau timpa backup (*Undo Safety Net*).
+  - Menyimpan *rolling snapshot* lokal terenkripsi tepat sebelum operasi hapus massal atau timpa backup (*Undo Safety Net*), serta mencatat **waktu backup terakhir** dengan indikator status (`Belum` / `Hari ini` / `X hr lalu`) dan pengingat 30 hari di Beranda.
 - **FR-22 Utilitas Tambahan Sementara — Import Backup Aplikasi Lama**:
   - Menu khusus di bagian paling bawah Manajemen Data (*"Migrasi dari K-Database Lama (.json)"*) untuk mengonversi file backup JSON lama satu arah ke struktur baru `Anduk`, termasuk **impor otomatis data `surat_pajak`** lama ke tabel `objek_pbb` & `sppt_tahunan` tahun berjalan.
 - **FR-23 Cek Pembaruan Aplikasi via GitHub Releases & Rilis Otomatis CI/CD**:

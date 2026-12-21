@@ -108,9 +108,10 @@ Dibundel *offline* di `assets/fonts/` menggunakan kombinasi huruf humanis bersih
    - Tombol `Cetak Rekap` berbentuk pill dan tombol `⋯` di AppBar, deretan chip kategori horizontal yang lega, dan satu kartu putih bersih berisi daftar bar proporsional berjarak `20 dp` antar-baris.
    - Header kartu `KELOMPOK USIA × GENDER` menyediakan tombol pill **`Atur Usia`** untuk membuka `_AgeCategoriesEditorSheet` (`CozySheetBody`) guna mengkustomisasi label, batas umur min/max, tambah/hapus kategori, atau reset ke default.
 3. **Tab Warga**:
-   - Header judul + jumlah warga terfilter + grup tombol kanan `[Print] [+ Tambah] [⋯]`, di mana tombol `⋯` membuka bottom sheet *Data Excel Warga* (*Import Excel* & *Unduh Template*).
+   - Header judul + jumlah warga terfilter + grup tombol kanan `[Print] [+ Tambah] [⋯]`, di mana tombol `⋯` membuka bottom sheet *Aksi Daftar Warga* (*Pilih Beberapa Warga (Tag Massal)*, *Import Excel*, & *Unduh Template*).
+   - Mendukung **Mode Multi-Select** (via tekan-tahan baris atau menu `⋯`): avatar berubah menjadi lingkaran centang bersih, header berubah menjadi `[×] N dipilih [Pilih Semua]`, dan bottom bar tenang menyediakan **`Lepas Tag`** & **`Tambah Tag`**.
    - Search input berlatar `surfaceSubtle` tanpa border kaku, didampingi tombol `Filter`.
-   - Deretan pill preset & *Quick Filter* usia horizontal menampilkan **label bersih tanpa rentang tahun** (mis. `Balita`, `Lansia`), diikuti **Kartu Grup Warga 2-Baris** (`72 dp` per baris, avatar inisial bulat lembut, badge hanya untuk `Kos/Kontrak` atau `Merantau`).
+   - Deretan pill preset & *Quick Filter* usia horizontal menampilkan **label bersih tanpa rentang tahun** (mis. `Balita`, `Lansia`), diikuti **Kartu Grup Warga 2-Baris** (`72 dp` per baris, avatar inisial bulat lembut, badge hanya untuk `Kos/Kontrak` atau `Merantau`), serta footer *pagination* **`Muat Berikutnya`** bila total > 300 warga.
 4. **Tab Keluarga (KK & Buku Mutasi)**:
    - Segmented switch lembut (`Kartu Keluarga` | `Buku Mutasi`).
    - Daftar KK hanya menampilkan **Nama Kepala Keluarga**, `RT/RW · Alamat`, dan pill `N jiwa` di kanan. Tombol `+ Tambah Anggota`, `Pecah KK`, dan `Pindah 1 KK` berada rapi di dalam layar/sheet **Detail KK**.

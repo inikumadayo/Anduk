@@ -208,4 +208,59 @@ void main() {
     final sitiUpdated = await db.wargaDao.findById(istriId);
     expect(sitiUpdated!.statusAktif, StatusAktif.pindah);
   });
+
+  test('TagDao bulk add mempertahankan tag lama & bulk remove tepat sasaran', () async {
+    final w1 = await db.wargaDao.insertWargaTransactional(
+      warga: WargaTableCompanion.insert(
+        nik: '3201150101800011',
+        nama: 'Warga Satu',
+        jenisKelamin: 'Laki-laki',
+        tanggalLahir: '1980-01-01',
+      ),
+    );
+    final w2 = await db.wargaDao.insertWargaTransactional(
+      warga: WargaTableCompanion.insert(
+        nik: '3201150101800012',
+        nama: 'Warga Dua',
+        jenisKelamin: 'Perempuan',
+        tanggalLahir: '1985-02-02',
+      ),
+    );
+
+    final tLama = await db.tagDao.createTag(
+      nama: 'Lama',
+      warna: '#4C6E58',
+      scope: TagScope.warga,
+    );
+    final tBlt = await db.tagDao.createTag(
+      nama: 'BLT',
+      warna: '#B85D43',
+      scope: TagScope.warga,
+    );
+    final tRapat = await db.tagDao.createTag(
+      nama: 'Rapat',
+      warna: '#42687C',
+      scope: TagScope.warga,
+    );
+
+    // Warga 1 sudah punya tag 'Lama'
+    await db.tagDao.setTagsForWarga(w1, [tLama]);
+
+    // Tambah massal BLT & Rapat ke w1 dan w2 (plus duplikat id untuk uji idempotency)
+    await db.tagDao.addTagsToWargaBulk([w1, w2, w1], [tBlt, tRapat, tBlt]);
+
+    final w1AfterAdd = await db.tagDao.watchTagsForWarga(w1).first;
+    final w2AfterAdd = await db.tagDao.watchTagsForWarga(w2).first;
+    expect(w1AfterAdd.map((e) => e.id).toSet(), {tLama, tBlt, tRapat});
+    expect(w2AfterAdd.map((e) => e.id).toSet(), {tBlt, tRapat});
+
+    // Lepas massal hanya tag 'BLT' dari w1 (w2 tidak terpengaruh)
+    final removed = await db.tagDao.removeTagsFromWargaBulk([w1], [tBlt]);
+    expect(removed, 1);
+
+    final w1AfterRemove = await db.tagDao.watchTagsForWarga(w1).first;
+    final w2AfterRemove = await db.tagDao.watchTagsForWarga(w2).first;
+    expect(w1AfterRemove.map((e) => e.id).toSet(), {tLama, tRapat});
+    expect(w2AfterRemove.map((e) => e.id).toSet(), {tBlt, tRapat});
+  });
 }
