@@ -110,7 +110,10 @@ class WargaFilterSpec {
       activeAdvancedCount > 0 || sortBy != WargaSortOption.namaAsc;
 
   /// Mengembalikan daftar chip filter aktif untuk ditampilkan di bawah search bar.
-  List<ActiveFilterChipInfo> buildActiveChips(List<TagRow> allTags) {
+  List<ActiveFilterChipInfo> buildActiveChips(
+    List<TagRow> allTags, {
+    List<AgeCategoryDef>? ageCategories,
+  }) {
     final chips = <ActiveFilterChipInfo>[];
 
     if (sortBy != WargaSortOption.namaAsc) {
@@ -144,9 +147,15 @@ class WargaFilterSpec {
     }
 
     if (ageCategoryKey != null) {
-      final cat = AgeCalculator.defaultCategories
-          .where((c) => c.key == ageCategoryKey)
-          .firstOrNull;
+      final sourceCats = (ageCategories != null && ageCategories.isNotEmpty)
+          ? ageCategories
+          : AgeCalculator.defaultCategories;
+      final cat = sourceCats
+              .where((c) => c.key == ageCategoryKey)
+              .firstOrNull ??
+          AgeCalculator.defaultCategories
+              .where((c) => c.key == ageCategoryKey)
+              .firstOrNull;
       chips.add(
         ActiveFilterChipInfo(
           key: 'ageCat',
@@ -479,11 +488,11 @@ class SavedFilterPreset {
     ),
     SavedFilterPreset(
       id: 'builtin_lansia',
-      name: 'Lansia (60+ Thn)',
+      name: 'Lansia',
       isBuiltIn: true,
       spec: WargaFilterSpec(
         klasifikasi: WargaPresetFilter.domisili,
-        minAgeYears: 60,
+        ageCategoryKey: 'lansia',
       ),
     ),
     SavedFilterPreset(

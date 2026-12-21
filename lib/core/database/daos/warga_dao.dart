@@ -232,6 +232,7 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
   ({String whereSql, List<Variable<Object>> variables, String orderBySql})
       _buildFilterSql(
     WargaFilterSpec spec, {
+    List<AgeCategoryDef>? ageCategories,
     DateTime? now,
   }) {
     final ref = now ?? DateTime.now();
@@ -299,9 +300,15 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
 
     // 4. Filter Usia (kontinu & 100% paritas dengan StatistikDao)
     if (spec.ageCategoryKey != null) {
-      final cat = AgeCalculator.defaultCategories
-          .where((c) => c.key == spec.ageCategoryKey)
-          .firstOrNull;
+      final sourceCats = (ageCategories != null && ageCategories.isNotEmpty)
+          ? ageCategories
+          : AgeCalculator.defaultCategories;
+      final cat = sourceCats
+              .where((c) => c.key == spec.ageCategoryKey)
+              .firstOrNull ??
+          AgeCalculator.defaultCategories
+              .where((c) => c.key == spec.ageCategoryKey)
+              .firstOrNull;
       if (cat != null) {
         final bounds = AgeCalculator.boundsForYearRange(
           minYears: cat.minYears,
@@ -382,9 +389,14 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
   Stream<List<WargaListItemDto>> watchFilteredWarga(
     WargaFilterSpec spec, {
     int limit = 300,
+    List<AgeCategoryDef>? ageCategories,
     DateTime? now,
   }) {
-    final built = _buildFilterSql(spec, now: now);
+    final built = _buildFilterSql(
+      spec,
+      ageCategories: ageCategories,
+      now: now,
+    );
     final vars = [...built.variables, Variable.withInt(limit)];
 
     final sql = '''
@@ -430,9 +442,14 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
   /// Stream jumlah hasil filter secara live (mendukung tombol `Tampilkan (N Warga)`).
   Stream<int> watchFilteredWargaCount(
     WargaFilterSpec spec, {
+    List<AgeCategoryDef>? ageCategories,
     DateTime? now,
   }) {
-    final built = _buildFilterSql(spec, now: now);
+    final built = _buildFilterSql(
+      spec,
+      ageCategories: ageCategories,
+      now: now,
+    );
     final sql = '''
       SELECT COUNT(*) AS total
       FROM vw_warga_lengkap v
@@ -449,9 +466,14 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
   /// Eksekusi hitung satu kali untuk pengujian paritas & benchmark performa.
   Future<int> countFilteredWargaOnce(
     WargaFilterSpec spec, {
+    List<AgeCategoryDef>? ageCategories,
     DateTime? now,
   }) async {
-    final built = _buildFilterSql(spec, now: now);
+    final built = _buildFilterSql(
+      spec,
+      ageCategories: ageCategories,
+      now: now,
+    );
     final sql = '''
       SELECT COUNT(*) AS total
       FROM vw_warga_lengkap v
@@ -468,9 +490,14 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
   /// Mengambil seluruh baris lengkap sesuai filter aktif untuk Cetak PDF / Export Excel.
   Future<List<ReportWargaItem>> getFilteredWargaForReport(
     WargaFilterSpec spec, {
+    List<AgeCategoryDef>? ageCategories,
     DateTime? now,
   }) async {
-    final built = _buildFilterSql(spec, now: now);
+    final built = _buildFilterSql(
+      spec,
+      ageCategories: ageCategories,
+      now: now,
+    );
     final rows = await customSelect(
       '''
       SELECT * FROM vw_warga_lengkap v

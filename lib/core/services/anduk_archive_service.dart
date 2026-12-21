@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
 import '../models/warga_filter_spec.dart';
+import '../utils/age_calculator.dart';
 import 'preferences_service.dart';
 
 /// Ringkasan hasil restore file backup `.anduk`.
@@ -201,6 +202,8 @@ class AndukArchiveService {
 
     final settingsPayload = <String, dynamic>{
       'profilWilayah': prefs.loadProfilWilayah().toJson(),
+      'ageCategories':
+          prefs.loadAgeCategories().map((e) => e.toJson()).toList(),
       'savedPresets': prefs
           .loadCustomFilterPresets()
           .map((e) => e.toJson())
@@ -405,6 +408,16 @@ class AndukArchiveService {
             settings['profilWilayah'] as Map<String, dynamic>,
           ),
         );
+      }
+      if (settings['ageCategories'] is List) {
+        final cats = (settings['ageCategories'] as List)
+            .whereType<Map<String, dynamic>>()
+            .map(AgeCategoryDef.fromJson)
+            .where((c) => c.key.isNotEmpty && c.label.isNotEmpty)
+            .toList();
+        if (cats.isNotEmpty) {
+          await prefs.saveAgeCategories(cats);
+        }
       }
       if (settings['savedPresets'] is List) {
         final presets = (settings['savedPresets'] as List)

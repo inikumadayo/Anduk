@@ -7,7 +7,6 @@ import '../../core/database/daos/warga_dao.dart';
 import '../../core/models/warga_filter_spec.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/age_calculator.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
 import '../../shared/widgets/cozy_sheet_shell.dart';
@@ -113,6 +112,7 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
     final optionsAsync = ref.watch(availableFilterOptionsProvider);
     final tagsAsync = ref.watch(allTagsProvider(TagScope.warga));
     final customPresets = ref.watch(savedFilterPresetsProvider);
+    final ageCategories = ref.watch(ageCategoriesProvider);
     final options = optionsAsync.value ?? FilterOptionsDto.empty;
 
     final liveCountText = liveCountAsync.when(
@@ -381,13 +381,13 @@ class _WargaFilterSheetState extends ConsumerState<WargaFilterSheet> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: AgeCalculator.defaultCategories.map((cat) {
+                    children: ageCategories.map((cat) {
                       final active = _draft.ageCategoryKey == cat.key;
                       return ChoiceChip(
                         selected: active,
                         showCheckmark: false,
                         label: Text(
-                          '${cat.label} (${cat.rangeLabel})',
+                          cat.label,
                           maxLines: 1,
                           softWrap: false,
                         ),

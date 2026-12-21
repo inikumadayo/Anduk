@@ -4,6 +4,7 @@ import 'package:anduk/core/database/daos/statistik_dao.dart';
 import 'package:anduk/core/database/daos/warga_dao.dart';
 import 'package:anduk/core/models/warga_filter_spec.dart';
 import 'package:anduk/core/services/preferences_service.dart';
+import 'package:anduk/core/utils/age_calculator.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -360,5 +361,104 @@ void main() {
     // Pastikan eksekusi query tetap sangat cepat di bawah 300ms bahkan di VM test debug
     expect(swFilter.elapsedMilliseconds, lessThan(300));
     expect(swStats.elapsedMilliseconds, lessThan(300));
+  });
+
+  test('Paritas 100% StatistikDao & WargaDao dengan kategori usia kustom', () async {
+    const kk = '3201150101000010';
+    await db.kkDao.upsertKk(
+      KartuKeluargaTableCompanion.insert(
+        noKk: kk,
+        alamat: const Value('Jl. Dahlia No. 2'),
+        rt: const Value('001'),
+        rw: const Value('001'),
+      ),
+    );
+
+    // 2024-06-01 -> 2 thn pada 2026-12-12 (masuk Balita 0-3)
+    await db.wargaDao.insertWargaTransactional(
+      warga: WargaTableCompanion.insert(
+        nik: '3201150106240001',
+        noKk: const Value(kk),
+        nama: 'Adik Dua Tahun',
+        jenisKelamin: 'Laki-laki',
+        tanggalLahir: '2024-06-01',
+      ),
+    );
+    // 2021-06-01 -> 5 thn pada 2026-12-12 (tidak masuk Balita 0-3!)
+    await db.wargaDao.insertWargaTransactional(
+      warga: WargaTableCompanion.insert(
+        nik: '3201150106210002',
+        noKk: const Value(kk),
+        nama: 'Kakak Lima Tahun',
+        jenisKelamin: 'Perempuan',
+        tanggalLahir: '2021-06-01',
+      ),
+    );
+    // 2002-06-01 -> 24 thn pada 2026-12-12 (masuk Pemuda 18-30)
+    await db.wargaDao.insertWargaTransactional(
+      warga: WargaTableCompanion.insert(
+        nik: '3201150106020003',
+        noKk: const Value(kk),
+        nama: 'Raka Pemuda',
+        jenisKelamin: 'Laki-laki',
+        tanggalLahir: '2002-06-01',
+      ),
+    );
+
+    const customCats = [
+      AgeCategoryDef(key: 'balita', label: 'Balita', minYears: 0, maxYears: 3),
+      AgeCategoryDef(key: 'anak', label: 'Anak', minYears: 4, maxYears: 17),
+      AgeCategoryDef(
+        key: 'custom_pemuda',
+        label: 'Pemuda',
+        minYears: 18,
+        maxYears: 30,
+      ),
+      AgeCategoryDef(key: 'lansia', label: 'Lansia', minYears: 31, maxYears: null),
+    ];
+
+    const scope = StatistikScope(
+      populasiMode: PopulationScope.domisili,
+      tahunMutasi: 2026,
+    );
+    final stats = await db.statistikDao.getStatistikOverviewOnce(
+      scope,
+      ageCategories: customCats,
+      now: refDate,
+    );
+    final baseSpec = scope.toBaseFilterSpec();
+
+    expect(stats.ageBuckets.length, 4);
+    for (final b in stats.ageBuckets) {
+      final count = await db.wargaDao.countFilteredWargaOnce(
+        baseSpec.copyWith(ageCategoryKey: b.category.key),
+        ageCategories: customCats,
+        now: refDate,
+      );
+      expect(count, b.total, reason: 'Mismatch custom bucket ${b.category.key}');
+    }
+
+    expect(
+      await db.wargaDao.countFilteredWargaOnce(
+        baseSpec.copyWith(ageCategoryKey: 'balita'),
+        ageCategories: customCats,
+        now: refDate,
+      ),
+      1,
+    );
+    expect(
+      await db.wargaDao.countFilteredWargaOnce(
+        baseSpec.copyWith(ageCategoryKey: 'custom_pemuda'),
+        ageCategories: customCats,
+        now: refDate,
+      ),
+      1,
+    );
+
+    // Pastikan active chip memakai label kustom tanpa rentang tahun
+    final chips = baseSpec
+        .copyWith(ageCategoryKey: 'custom_pemuda')
+        .buildActiveChips(const [], ageCategories: customCats);
+    expect(chips.single.label, 'Usia: Pemuda');
   });
 }

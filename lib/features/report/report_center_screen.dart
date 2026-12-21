@@ -73,9 +73,10 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
     switch (_type) {
       case ReportType.daftarWarga:
         final spec = ref.read(wargaFilterSpecProvider);
-        final rows = await ref
-            .read(wargaDaoProvider)
-            .getFilteredWargaForReport(spec);
+        final rows = await ref.read(wargaDaoProvider).getFilteredWargaForReport(
+              spec,
+              ageCategories: ref.read(ageCategoriesProvider),
+            );
         return PdfReportService.buildDaftarWargaReport(
           rows: rows,
           profil: profil,
@@ -90,7 +91,10 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
         );
         final stats = await ref
             .read(statistikDaoProvider)
-            .getStatistikOverviewOnce(scope);
+            .getStatistikOverviewOnce(
+              scope,
+              ageCategories: ref.read(ageCategoriesProvider),
+            );
         return PdfReportService.buildStatistikReport(
           stats: stats,
           profil: profil,
@@ -125,9 +129,10 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
         );
       case ReportType.biodataSatuan:
         final spec = ref.read(wargaFilterSpecProvider);
-        final rows = await ref
-            .read(wargaDaoProvider)
-            .getFilteredWargaForReport(spec);
+        final rows = await ref.read(wargaDaoProvider).getFilteredWargaForReport(
+              spec,
+              ageCategories: ref.read(ageCategoriesProvider),
+            );
         if (rows.isEmpty) {
           throw StateError('Belum ada data warga untuk dicetak.');
         }
@@ -228,9 +233,10 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
         filename = 'Anduk_PBB_${spec.tahunPajak}_$dateStr.xlsx';
       } else {
         final spec = ref.read(wargaFilterSpecProvider);
-        final rows = await ref
-            .read(wargaDaoProvider)
-            .getFilteredWargaForReport(spec);
+        final rows = await ref.read(wargaDaoProvider).getFilteredWargaForReport(
+              spec,
+              ageCategories: ref.read(ageCategoriesProvider),
+            );
         bytes = await ExcelService.exportWargaBytes(
           rows: rows,
           maskSensitiveIds: mask,

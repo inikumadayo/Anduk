@@ -15,6 +15,7 @@ import '../models/warga_filter_spec.dart';
 import '../services/app_lock_service.dart';
 import '../services/github_update_service.dart';
 import '../services/preferences_service.dart';
+import '../utils/age_calculator.dart';
 
 /// Di-override pada `main.dart` setelah `SharedPreferences.getInstance()`.
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -162,6 +163,31 @@ class SavedFilterPresetsNotifier extends Notifier<List<SavedFilterPreset>> {
 final savedFilterPresetsProvider =
     NotifierProvider<SavedFilterPresetsNotifier, List<SavedFilterPreset>>(
   SavedFilterPresetsNotifier.new,
+);
+
+/// State konfigurasi kelompok usia kustom (Balita, Lansia, dll.) yang sinkron
+/// antara Statistik, Quick Filter Warga, PDF Rekap, & Backup `.anduk`.
+class AgeCategoriesNotifier extends Notifier<List<AgeCategoryDef>> {
+  @override
+  List<AgeCategoryDef> build() {
+    return ref.watch(preferencesServiceProvider).loadAgeCategories();
+  }
+
+  Future<void> saveCategories(List<AgeCategoryDef> categories) async {
+    if (categories.isEmpty) return;
+    state = List.unmodifiable(categories);
+    await ref.read(preferencesServiceProvider).saveAgeCategories(categories);
+  }
+
+  Future<void> resetToDefault() async {
+    state = AgeCalculator.defaultCategories;
+    await ref.read(preferencesServiceProvider).resetAgeCategories();
+  }
+}
+
+final ageCategoriesProvider =
+    NotifierProvider<AgeCategoriesNotifier, List<AgeCategoryDef>>(
+  AgeCategoriesNotifier.new,
 );
 
 // --- Provider Modul Opsional Distribusi SPPT PBB ---

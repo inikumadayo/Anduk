@@ -225,6 +225,7 @@ class StatistikDao extends DatabaseAccessor<AppDatabase>
   /// Stream reaktif Statistik Demografi 7 Dimensi.
   Stream<StatistikOverviewDto> watchStatistikOverview(
     StatistikScope scope, {
+    List<AgeCategoryDef>? ageCategories,
     DateTime? now,
   }) {
     final trigger = customSelect(
@@ -239,20 +240,27 @@ class StatistikDao extends DatabaseAccessor<AppDatabase>
     );
 
     return trigger.watch().asyncMap(
-          (_) => getStatistikOverviewOnce(scope, now: now),
+          (_) => getStatistikOverviewOnce(
+            scope,
+            ageCategories: ageCategories,
+            now: now,
+          ),
         );
   }
 
   /// Agregasi single-pass & GROUP BY cepat (< 15 ms) untuk 7 dimensi demografi.
   Future<StatistikOverviewDto> getStatistikOverviewOnce(
     StatistikScope scope, {
+    List<AgeCategoryDef>? ageCategories,
     DateTime? now,
   }) async {
     final ref = now ?? DateTime.now();
     final pred = _buildScopePredicate(scope);
 
-    // 1. Single-pass KPI + 7 Kategori Usia × Gender + Wajib KTP + Usia Produktif
-    final categories = AgeCalculator.defaultCategories;
+    // 1. Single-pass KPI + Kategori Usia × Gender + Wajib KTP + Usia Produktif
+    final categories = (ageCategories != null && ageCategories.isNotEmpty)
+        ? ageCategories
+        : AgeCalculator.defaultCategories;
     final ktpBounds = AgeCalculator.boundsForYearRange(
       minYears: 17,
       maxYears: null,

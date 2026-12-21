@@ -226,6 +226,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
       );
 
       ref.invalidate(profilWilayahProvider);
+      ref.invalidate(ageCategoriesProvider);
       ref.invalidate(savedFilterPresetsProvider);
       ref.invalidate(pbbModuleEnabledProvider);
       await _loadCapabilities();
@@ -263,6 +264,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
         deviceKey: deviceKey,
       );
       ref.invalidate(profilWilayahProvider);
+      ref.invalidate(ageCategoriesProvider);
       ref.invalidate(pbbModuleEnabledProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

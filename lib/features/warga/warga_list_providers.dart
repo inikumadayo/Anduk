@@ -40,19 +40,28 @@ final wargaFilterSpecProvider =
 /// Stream daftar warga ringan berdasarkan `WargaFilterSpec` aktif.
 final wargaListProvider = StreamProvider<List<WargaListItemDto>>((ref) {
   final spec = ref.watch(wargaFilterSpecProvider);
-  return ref.watch(wargaDaoProvider).watchFilteredWarga(spec);
+  final ageCategories = ref.watch(ageCategoriesProvider);
+  return ref
+      .watch(wargaDaoProvider)
+      .watchFilteredWarga(spec, ageCategories: ageCategories);
 });
 
 /// Stream jumlah total hasil warga sesuai filter aktif.
 final wargaCountProvider = StreamProvider<int>((ref) {
   final spec = ref.watch(wargaFilterSpecProvider);
-  return ref.watch(wargaDaoProvider).watchFilteredWargaCount(spec);
+  final ageCategories = ref.watch(ageCategoriesProvider);
+  return ref
+      .watch(wargaDaoProvider)
+      .watchFilteredWargaCount(spec, ageCategories: ageCategories);
 });
 
 /// Stream hitung live untuk tombol `Tampilkan (N Warga)` di Draft Filter Sheet.
 final draftFilterCountProvider =
     StreamProvider.autoDispose.family<int, WargaFilterSpec>((ref, draft) {
-  return ref.watch(wargaDaoProvider).watchFilteredWargaCount(draft);
+  final ageCategories = ref.watch(ageCategoriesProvider);
+  return ref
+      .watch(wargaDaoProvider)
+      .watchFilteredWargaCount(draft, ageCategories: ageCategories);
 });
 
 /// Stream daftar opsi RT, RW, dan Pekerjaan dinamis dari database.

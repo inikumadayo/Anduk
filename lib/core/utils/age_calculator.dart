@@ -51,6 +51,49 @@ class AgeCategoryDef {
 
   String get rangeLabel =>
       maxYears == null ? '$minYears+ thn' : '$minYears–$maxYears thn';
+
+  AgeCategoryDef copyWith({
+    String? key,
+    String? label,
+    int? minYears,
+    int? maxYears,
+    bool clearMaxYears = false,
+  }) {
+    return AgeCategoryDef(
+      key: key ?? this.key,
+      label: label ?? this.label,
+      minYears: minYears ?? this.minYears,
+      maxYears: clearMaxYears ? null : (maxYears ?? this.maxYears),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'key': key,
+        'label': label,
+        'minYears': minYears,
+        'maxYears': maxYears,
+      };
+
+  factory AgeCategoryDef.fromJson(Map<String, dynamic> json) {
+    return AgeCategoryDef(
+      key: (json['key'] as String?)?.trim() ?? '',
+      label: (json['label'] as String?)?.trim() ?? '',
+      minYears: (json['minYears'] as num?)?.toInt() ?? 0,
+      maxYears: (json['maxYears'] as num?)?.toInt(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is AgeCategoryDef &&
+        other.key == key &&
+        other.label == label &&
+        other.minYears == minYears &&
+        other.maxYears == maxYears;
+  }
+
+  @override
+  int get hashCode => Object.hash(key, label, minYears, maxYears);
 }
 
 /// Kalkulator usia akurat (memperhitungkan tahun kabisat) & konverter batas tanggal SQL.

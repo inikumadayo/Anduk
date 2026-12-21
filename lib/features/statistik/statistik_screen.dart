@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +11,7 @@ import '../../core/models/warga_filter_spec.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/preferences_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/age_calculator.dart';
 import '../../shared/widgets/cozy_empty_state.dart';
 import '../../shared/widgets/cozy_grouped_card.dart';
 import '../../shared/widgets/cozy_segmented_pill.dart';
@@ -53,7 +55,11 @@ final _statistikScopeProvider =
 final _statistikOverviewProvider =
     StreamProvider.autoDispose<StatistikOverviewDto>((ref) {
   final scope = ref.watch(_statistikScopeProvider);
-  return ref.watch(statistikDaoProvider).watchStatistikOverview(scope);
+  final ageCategories = ref.watch(ageCategoriesProvider);
+  return ref.watch(statistikDaoProvider).watchStatistikOverview(
+        scope,
+        ageCategories: ageCategories,
+      );
 });
 
 enum _SocialDimension {
@@ -165,6 +171,58 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
     }
   }
 
+  Future<void> _openAgeCategoriesEditorSheet() async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _AgeCategoriesEditorSheet(),
+    );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pengaturan kelompok usia disimpan.')),
+      );
+    }
+  }
+
+  Future<void> _openStatistikMenuSheet() async {
+    final c = context.cozy;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => CozySheetBody(
+        title: 'Opsi Statistik',
+        subtitle: 'Sesuaikan kategori usia atau cetak laporan resmi',
+        child: CozyGroupedCard(
+          children: [
+            CozyActionTile(
+              icon: Icons.tune_rounded,
+              iconBg: c.accentSoft,
+              iconColor: c.accent,
+              title: 'Atur Kelompok Usia',
+              subtitle:
+                  'Ubah batas umur Balita, Lansia, atau tambah kategori baru',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _openAgeCategoriesEditorSheet();
+              },
+            ),
+            CozyActionTile(
+              icon: Icons.print_outlined,
+              title: 'Cetak PDF Statistik',
+              subtitle: 'Ekspor rekapitulasi demografi ke A4 / F4',
+              onTap: () {
+                Navigator.of(ctx).pop();
+                context.push('/report?type=rekapStatistik');
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.cozy;
@@ -188,6 +246,12 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
             onPressed: () => context.push('/report?type=rekapStatistik'),
             icon: Icons.print_outlined,
             tooltip: 'Cetak PDF Statistik',
+          ),
+          const SizedBox(width: 8),
+          CozyIconButton(
+            onPressed: _openStatistikMenuSheet,
+            icon: Icons.more_horiz_rounded,
+            tooltip: 'Opsi Statistik',
           ),
         ],
       ),
@@ -287,12 +351,38 @@ class _StatistikScreenState extends ConsumerState<StatistikScreen> {
 
                     const SizedBox(height: 26),
 
-                    // 2. DISTRIBUSI KELOMPOK USIA × GENDER (7 KATEGORI)
-                    const CozySectionHeader(
+                    // 2. DISTRIBUSI KELOMPOK USIA × GENDER (DINAMIS)
+                    CozySectionHeader(
                       title: 'KELOMPOK USIA × GENDER',
-                      trailing: SingleLineBadge(
-                        label: 'Ketuk untuk detail',
-                        compact: true,
+                      trailing: TextButton.icon(
+                        onPressed: _openAgeCategoriesEditorSheet,
+                        icon: Icon(
+                          Icons.tune_rounded,
+                          size: 15,
+                          color: c.accent,
+                        ),
+                        label: const Text(
+                          'Atur Usia',
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: c.accent,
+                          backgroundColor: c.accentSoft,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                        ),
                       ),
                     ),
                     _AgeDistributionCard(
@@ -995,4 +1085,283 @@ String _socialDimLabel(_SocialDimension dim) {
     _SocialDimension.agama => 'Agama',
     _SocialDimension.golDarah => 'Gol. Darah',
   };
+}
+
+class _AgeCategoryDraftControllers {
+  _AgeCategoryDraftControllers({
+    required this.key,
+    required String label,
+    required int minYears,
+    int? maxYears,
+  })  : labelCtrl = TextEditingController(text: label),
+        minCtrl = TextEditingController(text: minYears.toString()),
+        maxCtrl = TextEditingController(text: maxYears?.toString() ?? '');
+
+  final String key;
+  final TextEditingController labelCtrl;
+  final TextEditingController minCtrl;
+  final TextEditingController maxCtrl;
+
+  void dispose() {
+    labelCtrl.dispose();
+    minCtrl.dispose();
+    maxCtrl.dispose();
+  }
+}
+
+class _AgeCategoriesEditorSheet extends ConsumerStatefulWidget {
+  const _AgeCategoriesEditorSheet();
+
+  @override
+  ConsumerState<_AgeCategoriesEditorSheet> createState() =>
+      _AgeCategoriesEditorSheetState();
+}
+
+class _AgeCategoriesEditorSheetState
+    extends ConsumerState<_AgeCategoriesEditorSheet> {
+  final List<_AgeCategoryDraftControllers> _items = [];
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFrom(ref.read(ageCategoriesProvider));
+  }
+
+  void _loadFrom(List<AgeCategoryDef> list) {
+    for (final item in _items) {
+      item.dispose();
+    }
+    _items.clear();
+    for (final cat in list) {
+      _items.add(
+        _AgeCategoryDraftControllers(
+          key: cat.key,
+          label: cat.label,
+          minYears: cat.minYears,
+          maxYears: cat.maxYears,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final item in _items) {
+      item.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addCategory() {
+    final newKey =
+        'custom_${DateTime.now().millisecondsSinceEpoch}_${_items.length}';
+    final prevMax = _items.isEmpty
+        ? null
+        : int.tryParse(_items.last.maxCtrl.text.trim());
+    final suggestedMin = prevMax != null ? prevMax + 1 : 0;
+    setState(() {
+      _items.add(
+        _AgeCategoryDraftControllers(
+          key: newKey,
+          label: '',
+          minYears: suggestedMin,
+        ),
+      );
+      _error = null;
+    });
+  }
+
+  void _removeCategory(int index) {
+    if (_items.length <= 1) return;
+    setState(() {
+      final removed = _items.removeAt(index);
+      removed.dispose();
+      _error = null;
+    });
+  }
+
+  void _resetDefault() {
+    setState(() {
+      _loadFrom(AgeCalculator.defaultCategories);
+      _error = null;
+    });
+  }
+
+  Future<void> _save() async {
+    final result = <AgeCategoryDef>[];
+    for (var i = 0; i < _items.length; i++) {
+      final item = _items[i];
+      final label = item.labelCtrl.text.trim();
+      if (label.isEmpty) {
+        setState(() => _error = 'Nama kategori #${i + 1} tidak boleh kosong.');
+        return;
+      }
+      final minVal = int.tryParse(item.minCtrl.text.trim());
+      if (minVal == null || minVal < 0) {
+        setState(
+          () => _error = 'Usia minimum pada "$label" harus berupa angka >= 0.',
+        );
+        return;
+      }
+      final maxRaw = item.maxCtrl.text.trim();
+      int? maxVal;
+      if (maxRaw.isNotEmpty) {
+        maxVal = int.tryParse(maxRaw);
+        if (maxVal == null || maxVal < minVal) {
+          setState(
+            () => _error =
+                'Usia maksimum pada "$label" harus kosong atau >= usia minimum ($minVal).',
+          );
+          return;
+        }
+      }
+      result.add(
+        AgeCategoryDef(
+          key: item.key,
+          label: label,
+          minYears: minVal,
+          maxYears: maxVal,
+        ),
+      );
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(ageCategoriesProvider.notifier).saveCategories(result);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Gagal menyimpan pengaturan usia: $e';
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cozy;
+    return CozySheetBody(
+      title: 'Atur Kelompok Usia',
+      subtitle:
+          'Berlaku untuk Statistik, Quick Filter, PDF & ikut tersimpan di Backup .anduk',
+      trailing: TextButton(
+        onPressed: _saving ? null : _resetDefault,
+        child: const Text('Reset'),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < _items.length; i++) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _items[i].labelCtrl,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            labelText: 'Nama Kategori',
+                            hintText: 'Contoh: Balita, Pemuda, Lansia',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      if (_items.length > 1) ...[
+                        const SizedBox(width: 6),
+                        IconButton(
+                          onPressed: () => _removeCategory(i),
+                          icon: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 20,
+                            color: c.danger,
+                          ),
+                          tooltip: 'Hapus kategori',
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _items[i].minCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(3),
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'Min (thn)',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _items[i].maxCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(3),
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'Maks (thn)',
+                            hintText: 'Kosong = +',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+          OutlinedButton.icon(
+            onPressed: _saving ? null : _addCategory,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Tambah Kelompok Usia'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: c.danger,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(
+              _saving ? 'Menyimpan...' : 'Simpan Pengaturan Usia',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

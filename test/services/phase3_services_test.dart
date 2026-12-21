@@ -12,6 +12,7 @@ import 'package:anduk/core/services/github_update_service.dart';
 import 'package:anduk/core/services/legacy_kdatabase_importer.dart';
 import 'package:anduk/core/services/pdf_report_service.dart';
 import 'package:anduk/core/services/preferences_service.dart';
+import 'package:anduk/core/utils/age_calculator.dart';
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
@@ -366,6 +367,17 @@ void main() {
         defaultRw: '001',
       ),
     );
+    const customAgeCats = [
+      AgeCategoryDef(key: 'balita', label: 'Balita', minYears: 0, maxYears: 3),
+      AgeCategoryDef(
+        key: 'custom_pemuda',
+        label: 'Pemuda',
+        minYears: 18,
+        maxYears: 30,
+      ),
+      AgeCategoryDef(key: 'lansia', label: 'Lansia', minYears: 60, maxYears: null),
+    ];
+    await prefs.saveAgeCategories(customAgeCats);
 
     await db.wargaDao.insertWargaTransactional(
       kartuKeluarga: KartuKeluargaTableCompanion.insert(
@@ -409,6 +421,8 @@ void main() {
     await db.delete(db.wargaTable).go();
     await db.delete(db.kartuKeluargaTable).go();
     await prefs.saveProfilWilayah(const ProfilWilayah(namaWilayah: 'Kosong'));
+    await prefs.resetAgeCategories();
+    expect(prefs.loadAgeCategories().length, AgeCalculator.defaultCategories.length);
 
     final summary = await AndukArchiveService.restoreEncryptedBundle(
       db: db,
@@ -421,6 +435,7 @@ void main() {
     expect(summary.wargaCount, 1);
     expect(summary.kkCount, 1);
     expect(prefs.loadProfilWilayah().namaWilayah, 'RT 009 / RW 001 Melati');
+    expect(prefs.loadAgeCategories(), customAgeCats);
     final restored = await db.wargaDao.findByNik('3201151005800099');
     expect(restored?.nama, 'Surya Pratama');
   });

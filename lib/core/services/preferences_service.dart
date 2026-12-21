@@ -167,34 +167,24 @@ class PreferencesService {
     if (raw == null || raw.isEmpty) return AgeCalculator.defaultCategories;
     try {
       final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map(
-            (e) => AgeCategoryDef(
-              key: (e['key'] as String?) ?? '',
-              label: (e['label'] as String?) ?? '',
-              minYears: (e['minYears'] as num?)?.toInt() ?? 0,
-              maxYears: (e['maxYears'] as num?)?.toInt(),
-            ),
-          )
-          .where((e) => e.label.isNotEmpty)
+      final parsed = list
+          .whereType<Map<String, dynamic>>()
+          .map(AgeCategoryDef.fromJson)
+          .where((e) => e.key.isNotEmpty && e.label.isNotEmpty)
           .toList();
+      return parsed.isEmpty ? AgeCalculator.defaultCategories : parsed;
     } catch (_) {
       return AgeCalculator.defaultCategories;
     }
   }
 
   Future<void> saveAgeCategories(List<AgeCategoryDef> categories) async {
-    final encoded = categories
-        .map(
-          (c) => {
-            'key': c.key,
-            'label': c.label,
-            'minYears': c.minYears,
-            'maxYears': c.maxYears,
-          },
-        )
-        .toList();
+    final encoded = categories.map((c) => c.toJson()).toList();
     await _prefs.setString(_kAgeCategories, jsonEncode(encoded));
+  }
+
+  Future<void> resetAgeCategories() async {
+    await _prefs.remove(_kAgeCategories);
   }
 
   List<SavedFilterPreset> loadCustomFilterPresets() {

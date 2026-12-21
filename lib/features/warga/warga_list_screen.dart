@@ -222,13 +222,17 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
     final listAsync = ref.watch(wargaListProvider);
     final countAsync = ref.watch(wargaCountProvider);
     final allTags = ref.watch(allTagsProvider(TagScope.warga)).value ?? const [];
+    final ageCategories = ref.watch(ageCategoriesProvider);
 
     // Sinkronkan search field jika state diubah eksternal (misal drill-down dari Statistik)
     if (spec.searchQuery != _searchCtrl.text && _debounce?.isActive != true) {
       _searchCtrl.text = spec.searchQuery;
     }
 
-    final activeChips = spec.buildActiveChips(allTags);
+    final activeChips = spec.buildActiveChips(
+      allTags,
+      ageCategories: ageCategories,
+    );
 
     return Scaffold(
       body: SafeArea(
