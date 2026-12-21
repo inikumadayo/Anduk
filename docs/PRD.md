@@ -7,7 +7,7 @@
 | **Fokus Produk** | Buku Induk Warga & KK, Klasifikasi Domisili vs Non-Domisili, Buku Mutasi Masuk/Keluar, Filter Presisi, Cetak Resmi, & Modul Opsional Distribusi SPPT PBB |
 | **Referensi Domain** | Praktik Nyata RT/RW/Dusun & Standar Buku Administrasi Penduduk (Permendagri No. 47 Tahun 2016) |
 | **Target Platform** | Android & iOS (100% Offline-First, High-Performance Flutter App) |
-| **Versi Dokumen** | 3.3 (Modul Opsional Distribusi SPPT PBB Multi-Tahun & Migrasi PBB K-Database) |
+| **Versi Dokumen** | 3.4 (Kategori Usia Kustom, Pengaturan Terstruktur, Updater In-App, Panduan & Custom Field `.docx`, serta Polis UI) |
 
 ---
 
@@ -107,7 +107,7 @@ flowchart TD
   - Menampilkan *Total Populasi* (beserta rasio L/P), *Total Kartu Keluarga* (KK Tetap vs Pendatang, rata-rata anggota/KK, Kepala Keluarga L vs P), *Rincian Domisili* (Tetap, Merantau, Kos/Kontrak), indikator **Wajib KTP / Pemilih (≥ 17 Tahun)**, serta pergerakan **Mutasi Bulan Ini** (`+Lahir`, `+Masuk`, `-Pindah`, `-Meninggal`).
 - **FR-03 Tujuh Dimensi Statistik & Grafik Interaktif (*1-Tap Drill-Down*)**:
   Disajikan rapi menggunakan kategori tab/kartu terstruktur (tidak menumpuk panjang ke bawah) dengan visualisasi *Horizontal Bar*, *Pie/Donut Chart*, & *Stacked L/P Bar*:
-  1. **Kelompok Usia & Rasio L/P**: 7 kategori usia kustom (*Balita s/d Lansia Risti*) beserta rincian Laki-laki vs Perempuan di tiap kategori (100% konsisten dengan rumus Filter Daftar Warga).
+  1. **Kelompok Usia & Rasio L/P**: 7 kategori usia bawaan (*Balita s/d Lansia Risti*) yang **dapat dikustomisasi langsung dari layar Statistik** melalui tombol `Atur Usia` / menu `⋯` (ubah label, batas min/max tahun, tambah/hapus kategori, atau reset ke default). Pengaturan disimpan permanen, ikut terbackup di `.anduk`, dan tersinkronisasi 100% dengan Statistik, Quick Filter Daftar Warga, dan Laporan.
   2. **Rekapitulasi per Wilayah (RT / RW)**: Tabel & grafik perbandingan antar-RT (Jumlah KK, Laki-laki, Perempuan, Total, dan Pendatang).
   3. **Pendidikan & Pekerjaan**: Distribusi jenjang pendidikan terakhir dan komposisi pekerjaan warga.
   4. **Status Perkawinan Lengkap**: *Belum Kawin, Kawin, Cerai Tercatat, dan Cerai Mati* (memperbaiki aplikasi lama yang hanya menghitung Belum Kawin & Kawin).
@@ -132,9 +132,9 @@ flowchart TD
   2. **Kelahiran Baru**: Otomatis mencatat kejadian `LAHIR` ke Buku Mutasi dan menautkan ke KK orang tua.
   3. **Mutasi Masuk / Pendatang Baru**: Mencatat *Tanggal Datang*, *Asal Kedatangan*, dan *Tujuan/Status Hunian* (Pindah KTP Tetap vs Kontrak/Kos Sementara) → otomatis tercatat ke Buku Mutasi Masuk.
 - **FR-07 Pengisian Cepat & Pintar**:
-  - **Smart NIK Parser**: Ekstraksi otomatis *Tanggal Lahir* dan *Jenis Kelamin* saat 16 digit NIK diketik.
+  - **Smart NIK Parser & Format Resmi Dukcapil**: Ekstraksi otomatis *Tanggal Lahir* dan *Jenis Kelamin* saat 16 digit NIK diketik, serta tampilan pemisahan NIK dan No. KK berformat resmi Dukcapil **`6-6-4`** (`320115 · 170895 · 0001`).
   - **Auto-Link KK**: Mengetik No. KK yang sudah ada otomatis menarik seluruh alamat domisili KK tersebut.
-  - **Import Excel / CSV Toleran**: Unduh template `.xlsx` + panduan, pemetaan sinonim otomatis (`"L"` → `"Laki-laki"`, `"SMA"` → `"SLTA/Sederajat"`, `RT "1"` → `"001"`), dan preview validasi baris demi baris.
+  - **Import Excel / CSV Toleran (via menu `⋯` Tab Warga)**: Menu **`Import Excel Warga`** dan **`Unduh Template_Import_Warga.xlsx`** ditempatkan rapi di dalam bottom sheet tombol `⋯` pada Tab **Warga** (menjaga halaman *Cetak PDF & Export Excel* khusus untuk keluaran/laporan), lengkap dengan pemetaan sinonim otomatis (`"L"` → `"Laki-laki"`, `"SMA"` → `"SLTA/Sederajat"`, `RT "1"` → `"001"`), dan preview validasi baris demi baris.
 - **FR-08 Kontak Cepat WhatsApp**: Tombol 1-klik di Detail Warga untuk menghubungi nomor telepon warga via WhatsApp/Telepon tanpa perlu menyimpan nomor ke kontak HP.
 
 ### 4.3 Manajemen Kartu Keluarga (KK) & Operasi Keluarga
@@ -147,8 +147,8 @@ flowchart TD
 
 ### 4.4 Buku Mutasi Penduduk (Masuk & Keluar)
 - **FR-11 Pencatatan & Riwayat Mutasi Lengkap**:
-  - Mencatat kronologi mutasi: `Kelahiran`, `Pindah Masuk / Pendatang`, `Pergi Merantau (Non-Domisili)`, `Kembali Domisili`, `Alih KTP Tetap`, `Pindah Keluar`, dan `Meninggal Dunia` (lengkap dengan jam, tempat wafat, metode, waktu, & tempat pemakaman).
-  - Mendukung pembatalan/koreksi mutasi (*Restore*) bila terjadi salah pencatatan.
+  - Mencatat kronologi mutasi: `Kelahiran`, `Pindah Masuk / Pendatang`, `Pergi Merantau (Non-Domisili)`, `Kembali Domisili`, `Alih KTP Tetap`, `Pindah Keluar`, dan `Meninggal Dunia` (lengkap dengan tanggal & jam wafat, tempat wafat, metode pemakaman, **tanggal & jam pemakaman 24-jam**, serta tempat pemakaman).
+  - Mendukung pembatalan/koreksi mutasi (*Restore*) serta **Edit Detail Wafat & Pemakaman** secara langsung dari Riwayat Mutasi pada data warga yang telah meninggal.
 - **FR-12 Tampilan & Rekap Buku Mutasi per Periode**:
   - Pengguna dapat memfilter Buku Mutasi berdasarkan **Bulan & Tahun** (atau rentang tanggal kustom) serta jenis mutasi, melihat ringkasan angka penambahan vs pengurangan penduduk, dan mencetaknya menjadi PDF/Excel.
 
@@ -159,11 +159,11 @@ flowchart TD
   - **Klasifikasi Warga**: *Semua Aktif*, *Domisili Fisik Saja*, *KTP Setempat Saja*, *Khusus Pendatang (Kos/Kontrak)*, *Khusus Warga Merantau (Non-Domisili)*, *Pindah Keluar*, *Meninggal*.
   - **Jenis Hunian**: *Tetap*, *Kontrak*, *Kos*, *Menumpang*.
   - **Wilayah**: *RT* dan *RW* (multi-pilih, ternormalisasi 3 digit `001`).
-  - **Usia**: Chip Kategori Usia (*Balita s/d Lansia Risti*), Preset *Wajib KTP (≥ 17 Thn)*, atau Rentang Usia Kustom (Tahun, Bulan, Hari).
+  - **Usia**: Chip Kategori Usia (*Quick Filter* menampilkan **label bersih tanpa rentang tahun**, mis. `Balita`, `Lansia`, dan secara dinamis membaca batas umur dari pengaturan kategori usia kustom), Preset *Wajib KTP (≥ 17 Thn)*, atau Rentang Usia Kustom (Tahun, Bulan, Hari).
   - **Demografi & Sosial**: *Jenis Kelamin*, *Hubungan Keluarga*, *Status Perkawinan*, *Pendidikan*, *Pekerjaan*, *Agama*, *Golongan Darah*, *Kewarganegaraan*.
   - **Label / Tag Kustom**: Multi-pilih Tag berwarna dengan operator **`DAN`** / **`ATAU`**.
 - **FR-15 Preset Filter Favorit & Draft UI**:
-  - Menyediakan preset 1-klik (*Penghuni Fisik Aktif*, *DPT / Wajib KTP Setempat*, *Balita Posyandu*, *Lansia*, *Warga Kos & Kontrak*, *Kepala Keluarga Perempuan*) serta fitur **Simpan Filter Kustom**.
+  - Menyediakan preset 1-klik (*Penghuni Fisik Aktif*, *DPT / Wajib KTP Setempat*, *Balita Posyandu*, *Lansia* yang mengikuti batas kategori usia kustom `lansia`, *Warga Kos & Kontrak*, *Kepala Keluarga Perempuan*) serta fitur **Simpan Filter Kustom**.
   - *Bottom Sheet Filter* menggunakan *Draft State* dengan tombol live **`Tampilkan (N Warga)`** dan barisan *Active Filter Chips* yang mudah dihapus satu ketuk.
 
 ### 4.6 Pusat Cetak PDF (A4 & F4/Folio), Export Excel & Register Surat `.docx`
@@ -182,7 +182,9 @@ flowchart TD
 - **FR-18 Multi-Template Word (`.docx`), Auto-Nomor Surat & Buku Register Surat Keluar**:
   - Pengguna dapat menyimpan **beberapa template `.docx`** sekaligus (*Surat Pengantar RT/RW*, *Surat Keterangan Domisili*, *SKTM*, *Surat Pemberitahuan Meninggal*).
   - **Auto-Nomor Surat**: Mendukung pola nomor surat otomatis yang dapat diatur di Pengaturan (contoh: `{no_urut}/RT.02-RW.05/{bulan_romawi}/{tahun}` dengan nomor urut yang otomatis bertambah, bisa diedit sebelum cetak, dan opsi reset urutan setiap pergantian tahun).
-  - Menyuntikkan placeholder `{nomor_surat}`, biodata, alamat domisili/asal, data kematian/pemakaman, field terhitung (`{umur}`, `{hari_ini}`, `{tgl_hari_ini}`, `{hari_meninggal}`, `{tgl_meninggal}`), perataan `<`/`>`/`<>`, serta input `{custom1..N}`.
+  - Menyuntikkan placeholder `{nomor_surat}`, biodata, alamat domisili/asal, data kematian/pemakaman (`{hari_pemakaman}`, `{tgl_pemakaman}` / `{tanggal_pemakaman}`, `{jam_pemakaman}`, `{tanggal_meninggal}`), alias umum (`{tanggal_hari_ini}`, `{nik_spasi}`, `{no_kk_spasi}`, `{alamat_lengkap}`, `{status_domisili}`, `{jenis_hunian}`), field terhitung (`{umur}` — dihitung per tanggal wafat bila warga telah meninggal, `{hari_ini}`, `{tgl_hari_ini}`, `{hari_meninggal}`, `{tgl_meninggal}`), perataan `<`/`>`/`<>`, serta **custom field berawalan `$` (`{$nama_field}`)** yang mendukung spasi/underscore maupun perataan (mis. `{$keperluan_surat}`, `{$keperluan surat}`, `{<>$catatan}`) dan otomatis memformat label form yang mudah dibaca (tetap kompatibel mundur dengan `{custom1..N}`).
+  - Pemindaian placeholder mencakup isi dokumen utama (`word/document.xml`) sekaligus **`header` dan `footer`** (`word/header*.xml`, `word/footer*.xml`).
+  - Menyediakan sheet **Panduan Command `.docx`** yang dapat dicari (*searchable*) dengan fitur **salin 1-ketuk** langsung di layar Pusat Surat.
   - Setiap surat yang berhasil dibuat otomatis tercatat ke dalam **Buku Register Surat Keluar** (tanggal terbit, nomor surat, jenis surat, nama warga, dan keterangan/keperluan).
 
 ### 4.7 Keamanan Enkripsi 2-Lapis, Backup (`.anduk`), Migrasi & Pembaruan GitHub
@@ -193,13 +195,14 @@ flowchart TD
   1. **Enkripsi Database Lokal (*At-Rest*)**: File database SQLite dienkripsi penuh menggunakan **SQLCipher (AES-256)** dengan kunci acak 256-bit yang dikelola otomatis di dalam *Android Keystore / iOS Keychain* serta mematikan auto-backup cloud OS (`android:allowBackup="false"`). Pengguna tidak dibebani ketik password panjang setiap membuka aplikasi, namun file database aman walau disalin paksa dari perangkat.
   2. **Enkripsi File Backup Eksternal (`.anduk`)**: Saat mengekspor file backup `.anduk` (untuk disimpan ke Google Drive atau dikirim lewat WhatsApp), arsip dienkripsi menggunakan **AES-256-GCM berbasis Password Backup** pilihan pengguna sehingga kebal terhadap kebocoran file di luar perangkat.
 - **FR-21 Bundel Backup `.anduk` & Auto-Snapshot**:
-  - Memuat seluruh database (termasuk master objek PBB & riwayat SPPT tahunan), konfigurasi wilayah/usia/modul, **beserta seluruh file template `.docx`** dan checksum integritas data.
+  - Memuat seluruh database (termasuk master objek PBB & riwayat SPPT tahunan), konfigurasi wilayah/modul serta **kategori usia kustom (`ageCategories`)** di dalam `settings.json`, **beserta seluruh file template `.docx`** dan checksum integritas data.
   - Menyimpan *rolling snapshot* lokal terenkripsi tepat sebelum operasi hapus massal atau timpa backup (*Undo Safety Net*).
 - **FR-22 Utilitas Tambahan Sementara — Import Backup Aplikasi Lama**:
   - Menu khusus di bagian paling bawah Manajemen Data (*"Migrasi dari K-Database Lama (.json)"*) untuk mengonversi file backup JSON lama satu arah ke struktur baru `Anduk`, termasuk **impor otomatis data `surat_pajak`** lama ke tabel `objek_pbb` & `sppt_tahunan` tahun berjalan.
 - **FR-23 Cek Pembaruan Aplikasi via GitHub Releases & Rilis Otomatis CI/CD**:
-  - Mengecek rilis terbaru dari *GitHub Releases API* repositori resmi baik secara **Manual** (tombol *"Cek Update"* di Pengaturan) maupun **Otomatis Hemat** di latar belakang (maksimal 1× per 24 jam; gagal diam-diam tanpa pesan error bila sedang *offline*).
+  - Mengecek rilis terbaru dari *GitHub Releases API* repositori resmi yang dikunci (`inikumadayo/Anduk`, tanpa menu edit repositori developer di Pengaturan pengguna) baik secara **Manual** (langsung dari menu *"Cek Pembaruan Aplikasi"* di Pengaturan) maupun **Otomatis Hemat** di latar belakang (maksimal 1× per 24 jam; gagal diam-diam tanpa pesan error bila sedang *offline*).
   - Menampilkan dialog/sheet **Catatan Rilis (*Changelog*)**, versi baru, ukuran file, opsi *"Lewati Versi Ini"*, serta tombol **Unduh & Pasang** langsung di dalam aplikasi (dengan progress bar live, verifikasi checksum `SHA256SUMS.txt`, deteksi ABI perangkat otomatis `arm64-v8a`/`armeabi-v7a`/`universal`, dan peluncuran installer native Android via `FileProvider`, plus tautan cadangan *"Unduh lewat browser"*).
+  - Halaman **Pengaturan** juga tersusun dalam 5 bagian tenang, dilengkapi tautan dukungan pengembang (**Trakteer**: `https://trakteer.id/kumadayo`), signature editorial *"Lost in quiet places, dreaming of worlds with magic."*, dan ikon aplikasi resmi berpalet **Sand & Warm Ink**.
   - Didukung pipeline **GitHub Actions CI/CD** yang otomatis menjalankan pengujian, menandatangani APK dengan *Signing Keystore* konsisten (agar instalasi update tidak pernah gagal *signature conflict*), mem-build *Split-per-ABI APK* berukuran ringan, dan menerbitkannya ke GitHub Releases setiap kali tag versi baru di-*push*.
 
 ### 4.8 Modul Opsional Distribusi SPPT PBB (Multi-Tahun & Terintegrasi Warga)

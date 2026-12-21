@@ -6,6 +6,8 @@
 | **Palet Resmi** | **Sand & Warm Ink** (Kanvas Pasir Hangat `#F8F6F2` • Tinta Hangat `#2F3336` • Aksen Terakota `#B85D43`) |
 | **Karakter Visual** | **Lega, Tenang, Bersih, & Profesional** (Terinspirasi dari *Claude / Notion / Things 3*) |
 | **Target UI** | Flutter Material 3 (`ThemeData` + `ThemeExtension<CozyTokens>`) • Cozy Light & Warm Charcoal Dark Mode |
+| **Ikon Aplikasi** | Sand & Warm Ink Resmi (`assets/icon/app_icon.png` + Android Adaptive Icon `#F8F6F2`) |
+| **Versi Dokumen** | 3.4 |
 
 ---
 
@@ -88,6 +90,12 @@ Dibundel *offline* di `assets/fonts/` menggunakan kombinasi huruf humanis bersih
 | **Radius Kolom Search & Tombol** | `16 dp` / `Stadium` | Kolom search memakai `surfaceSubtle` **tanpa border garis luar** |
 | **Bayangan (*Elevation Shadow*)** | `0` (Flat Hairline) | Hanya modal/floating overlay yang memakai shadow lembut `alpha: 0.08` |
 
+### 4.1 Komponen Kontrol & Modal Konsisten
+- **`CozyDropdownField`**: Pemilih opsi berbasis *bottom sheet* berpalet C (lengkap dengan kotak pencarian otomatis ketika pilihan ≥ 8 item) yang menggantikan seluruh `DropdownButtonFormField` bawaan Flutter di seluruh aplikasi.
+- **100% Overflow Menu Berbasis Bottom Sheet (0 Floating Popup)**: Seluruh tombol titik tiga (`⋯` menggunakan `CozyIconButton`) membuka `CozySheetBody` tanpa `PopupMenuButton` mengambang di seluruh `lib/`.
+- **Date & Time Picker Terpadu**: `DatePickerThemeData`, `TimePickerThemeData` (format 24-jam Indonesia), dan `PopupMenuThemeData` di `AppTheme` disesuaikan penuh ke palet **Sand & Warm Ink**.
+- **Ikon Aplikasi Resmi**: `assets/icon/app_icon.png` dan ikon adaptif Android (`mipmap-anydpi-v26/ic_launcher.xml` dengan latar `#F8F6F2`) agar selaras dengan kanvas aplikasi.
+
 ---
 
 ## 5. Panduan Layar demi Layar
@@ -97,15 +105,18 @@ Dibundel *offline* di `assets/fonts/` menggunakan kombinasi huruf humanis bersih
    - **1 Kartu Hero Populasi** (memuat sakelar 1-baris ringkas **`Domisili` | `KTP`** di pojok kanan atas kartu, angka utama `36 sp`, pita gender tipis `Teal / Terracotta`, serta 2 metrik bagian bawah kartu: *Kartu Keluarga* & *Mutasi Bulan Ini*).
    - Grup daftar **Akses Cepat** (*Statistik & Rekap Demografi*, *Warga Kos & Kontrak*, *Catat Warga Baru*, serta *Audit Data* yang hanya muncul jika ada data belum lengkap).
 2. **Halaman Statistik Lengkap** *(dibuka dari Beranda)*:
-   - Tombol `Cetak Rekap` berbentuk pill di kanan atas, deretan chip kategori horizontal yang lega, dan satu kartu putih bersih berisi daftar bar proporsional berjarak `20 dp` antar-baris.
+   - Tombol `Cetak Rekap` berbentuk pill dan tombol `⋯` di AppBar, deretan chip kategori horizontal yang lega, dan satu kartu putih bersih berisi daftar bar proporsional berjarak `20 dp` antar-baris.
+   - Header kartu `KELOMPOK USIA × GENDER` menyediakan tombol pill **`Atur Usia`** untuk membuka `_AgeCategoriesEditorSheet` (`CozySheetBody`) guna mengkustomisasi label, batas umur min/max, tambah/hapus kategori, atau reset ke default.
 3. **Tab Warga**:
-   - Header judul + jumlah warga terfilter + tombol bulat `🖨️` & pill `+ Tambah`.
+   - Header judul + jumlah warga terfilter + grup tombol kanan `[Print] [+ Tambah] [⋯]`, di mana tombol `⋯` membuka bottom sheet *Data Excel Warga* (*Import Excel* & *Unduh Template*).
    - Search input berlatar `surfaceSubtle` tanpa border kaku, didampingi tombol `Filter`.
-   - Deretan pill preset horizontal, diikuti **Kartu Grup Warga 2-Baris** (`72 dp` per baris, avatar inisial bulat lembut, badge hanya untuk `Kos/Kontrak` atau `Merantau`).
+   - Deretan pill preset & *Quick Filter* usia horizontal menampilkan **label bersih tanpa rentang tahun** (mis. `Balita`, `Lansia`), diikuti **Kartu Grup Warga 2-Baris** (`72 dp` per baris, avatar inisial bulat lembut, badge hanya untuk `Kos/Kontrak` atau `Merantau`).
 4. **Tab Keluarga (KK & Buku Mutasi)**:
    - Segmented switch lembut (`Kartu Keluarga` | `Buku Mutasi`).
    - Daftar KK hanya menampilkan **Nama Kepala Keluarga**, `RT/RW · Alamat`, dan pill `N jiwa` di kanan. Tombol `+ Tambah Anggota`, `Pecah KK`, dan `Pindah 1 KK` berada rapi di dalam layar/sheet **Detail KK**.
-5. **Bottom Navigation Bar**:
+5. **Tab Pengaturan**:
+   - Disusun menjadi 5 bagian tenang berorientasi pengguna: *Tampilan & Identitas Wilayah*, *Modul & Administrasi*, *Keamanan & Backup Data*, *Pembaruan Aplikasi* (repo resmi terkunci, unduh & pasang langsung via `UpdateReleaseSheet`), serta *Tentang & Dukungan Pengembang* (tautan Trakteer & signature editorial *"Lost in quiet places, dreaming of worlds with magic."*).
+6. **Bottom Navigation Bar**:
    - Tanpa kotak latar besar di belakang tiap tab—cukup ikon garis halus (`stroke 1.7` saat pasif, `stroke 2.3` berwarna `Terracotta Accent` saat aktif) dengan padding vertikal lega `12 dp`.
    - **Tetap 4 Tab Utama** (`Beranda`, `Warga`, `Keluarga`, `Pengaturan`) meskipun Modul Distribusi SPPT PBB diaktifkan.
 

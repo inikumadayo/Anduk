@@ -7,7 +7,7 @@
 | **Framework & Bahasa** | Flutter (Material 3) • Dart 3.x |
 | **Arsitektur** | Isolate-Backed Reactive Feature-First Architecture (Drift + Riverpod + GoRouter) |
 | **Target Performa** | Locked 60/120 FPS • Query Filter < 30 ms pada 20.000+ Warga • Zero UI Thread Blocking |
-| **Versi Dokumen** | 3.3 (Modul Opsional Distribusi SPPT PBB Multi-Tahun, Skema v2, & Migrasi PBB) |
+| **Versi Dokumen** | 3.4 (Kategori Usia Kustom, Updater In-App + `FileProvider`, Docx `{$nama_field}` & Header/Footer, serta Polis UI) |
 
 ---
 
@@ -516,6 +516,8 @@ Semua perubahan status penduduk dieksekusi dalam satu transaksi database:
 4. **Mutasi Pindah 1 KK & Pecah KK**:
    - *Pindah 1 KK*: Mengiterasi seluruh anggota `aktif` pada `no_kk` yang dipilih, memperbarui `status_aktif = 'pindah'`, dan mencatat `log_mutasi` untuk tiap anggota dalam satu transaksi atomik.
    - *Pecah KK*: Membuat record `kartu_keluarga` baru (menyalin alamat default dari KK induk), lalu memindahkan `no_kk` dan `hubungan_keluarga` anggota terpilih ke KK baru tersebut.
+5. **Edit Detail Wafat & Pemakaman (`MutasiDao.updateDetailKematian`)**:
+   - Memperbarui metadata wafat & pemakaman (`tanggalMutasi`, `jamMeninggal`, `tempatMeninggal`, `metodePemakaman`, `tanggalPemakaman`, `jamPemakaman`, `tempatPemakaman`) langsung pada entri `log_mutasi` berjenis `meninggal` yang sudah tersimpan.
 
 ### 5.2 Mesin Filter SQL & Preset Pintar (`WargaFilterSpec`)
 - **Pemetaan Preset Klasifikasi ke Predikat SQL**:
@@ -523,8 +525,9 @@ Semua perubahan status penduduk dieksekusi dalam satu transaksi database:
   - *Warga Resmi KTP Setempat*: `status_aktif = 'aktif' AND status_ktp = 'setempat'`
   - *Pendatang / Kos / Kontrak (Buku Penduduk Sementara)*: `status_aktif = 'aktif' AND status_ktp = 'luar' AND status_domisili = 'domisili'`
   - *Warga Merantau (Non-Domisili)*: `status_aktif = 'aktif' AND status_ktp = 'setempat' AND status_domisili = 'non_domisili'`
-- **Konsistensi 100% Batas Tanggal Usia**:
-  - Kategori usia *Balita s/d Lansia Risti* maupun filter *Wajib KTP (≥ 17 tahun)* dikonversi menjadi batas `tanggal_lahir BETWEEN :earliest AND :latest` (atau menggunakan tanggal wafat pada `log_mutasi` terakhir bila memfilter arsip warga meninggal).
+- **Konsistensi 100% Batas Tanggal Usia (Dinamis dari `ageCategoriesProvider`)**:
+  - Kategori usia *Balita s/d Lansia Risti* (disimpan di `PreferencesService` sebagai `List<AgeCategoryDef>` dan ikut terbackup di `.anduk`) diteruskan secara dinamis ke `WargaDao` dan `WargaFilterSpec` sehingga *Quick Filter chips* (tampil label bersih tanpa rentang tahun), *Active Filter Chips*, preset bawaan `Lansia` (`ageCategoryKey: 'lansia'`), laporan, dan Statistik selalu 100% konsisten.
+  - Setiap kategori maupun filter *Wajib KTP (≥ 17 tahun)* dikonversi menjadi batas `tanggal_lahir BETWEEN :earliest AND :latest` (atau menggunakan tanggal wafat pada `log_mutasi` terakhir bila memfilter arsip warga meninggal).
 - **Draft State & Saved Presets**:
   - `FilterBottomSheet` memodifikasi salinan *draft* lokal dan menampilkan tombol live **`Tampilkan (N Warga)`**. Kombinasi filter yang sering dipakai dapat disimpan pengguna sebagai JSON `WargaFilterSpec` di daftar *Preset Tersimpan*.
 
@@ -543,17 +546,17 @@ Semua perubahan status penduduk dieksekusi dalam satu transaksi database:
      8. *Rekapitulasi Progres & Daftar SPPT Belum Dibagikan / Bermasalah (per Tahun Pajak & RT/RW)*
 2. **`ExcelService` (`package:excel`)**:
    - Mengekspor hasil filter warga, daftar KK, buku mutasi, register surat keluar, maupun **daftar distribusi SPPT PBB** langsung ke file `.xlsx` (menghormati opsi `maskSensitiveIds` untuk laporan kependudukan).
-   - Menyediakan **Generator `Template_Import_PBB.xlsx`** dan **Importer Excel PBB Toleran** yang berjalan di *Worker Isolate* (`Isolate.run`), melakukan pembersihan NOP ke 18 digit, normalisasi RT/RW 3 digit, validasi baris duplikat/format, serta pratinjau hasil sebelum *batch upsert* transaksional.
+   - Menyediakan **Generator `Template_Import_Warga.xlsx` (`generateWargaTemplateBytes`)** yang diakses bersama Import Excel Warga dari bottom sheet `⋯` di Tab **Warga** (menjaga `ReportCenterScreen` khusus ekspor/cetak), serta **Generator `Template_Import_PBB.xlsx`** dan **Importer Excel PBB Toleran** yang berjalan di *Worker Isolate* (`Isolate.run`), melakukan pembersihan NOP ke 18 digit, normalisasi RT/RW 3 digit, validasi baris duplikat/format, serta pratinjau hasil sebelum *batch upsert* transaksional.
 3. **`DocxTemplateService` & Penomoran Surat Otomatis (`SuratNumberGenerator`)**:
    - Mengelola banyak template `.docx` di tabel `docx_templates` (*Surat Pengantar RT*, *Surat Domisili*, *Surat Pemberitahuan Meninggal*, dll.).
    - **Auto-Nomor Surat**: Mengambil `MAX(no_urut) + 1` pada `tahun_buku` berjalan (bila opsi *Reset Tiap Tahun* aktif) dan memformat pola kustom dari Pengaturan (contoh: `{no_urut}/RT.{rt}-RW.{rw}/{bulan_romawi}/{tahun}` → `014/RT.002-RW.005/XII/2026`). Nomor ini otomatis ditampilkan di dialog konfirmasi (masih bisa diedit manual bila diperlukan), disuntikkan ke placeholder `{nomor_surat}` di dalam Word XML, lalu dicatat secara atomik ke tabel `log_surat`.
-   - Menggabungkan split `<w:r>` XML runs pada `word/document.xml`, menyuntikkan field warga, alamat efektif, alamat asal/rantau, data kematian/pemakaman, tanggal surat hari ini (`{hari_ini}`, `{tgl_hari_ini}`), perataan `<`/`>`/`<>`, serta input `{custom1..N}`.
+   - Menggabungkan split `<w:r>` XML runs dan memindai placeholder pada **`word/document.xml`, `word/header*.xml`, dan `word/footer*.xml`**, menyuntikkan field warga, alamat efektif, alamat asal/rantau, data kematian/pemakaman (termasuk `{hari_pemakaman}`, `{tgl_pemakaman}` / `{tanggal_pemakaman}`, `{jam_pemakaman}`), alias (`{tanggal_meninggal}`, `{tanggal_hari_ini}`, `{nik_spasi}`, `{no_kk_spasi}`, `{alamat_lengkap}`, `{status_domisili}`, `{jenis_hunian}`), `{umur}` yang dihitung dengan `referenceIso: deathLog.tanggalMutasi` untuk warga meninggal, perataan `<`/`>`/`<>`, serta **custom field `{$nama_field}`** (`isCustomPlaceholder`, `formatCustomLabel`, mendukung spasi/underscore & perataan `{<>$...}`, kompatibel mundur dengan `{custom1..N}`). Dilengkapi sheet **Panduan Command `.docx`** yang dapat dicari dan disalin 1-ketuk di `SuratCenterScreen`.
 
 ### 5.4 Mesin Agregasi Statistik Multi-Dimensi (`StatistikDao`)
 Menggantikan perhitungan statistik aplikasi lama yang terbatas dan berulang di memori JS:
 - **Parameterized Scope Predicate**: Seluruh fungsi statistik menerima `StatistikScope(rt, rw, populasiMode: domisiliFisik | ktpSetempat | semuaAktif)` yang diterjemahkan langsung ke klausa `WHERE` berindeks pada `vw_warga_lengkap`.
 - **Single-Pass SQL Aggregations (< 15 ms untuk 20.000 Warga)**:
-  - *KPI & Usia × Gender*: Satu query `SUM(CASE WHEN tanggal_lahir BETWEEN ... AND jenis_kelamin = 'Laki-laki' THEN 1 ELSE 0 END)` menghitung distribusi 7 kelompok usia terpilah L/P sekaligus angka *Wajib KTP (≥ 17 tahun)*.
+  - *KPI & Usia × Gender*: Satu query `SUM(CASE WHEN tanggal_lahir BETWEEN ... AND jenis_kelamin = 'Laki-laki' THEN 1 ELSE 0 END)` menghitung distribusi kategori usia dinamis (`List<AgeCategoryDef>? ageCategories` dari `ageCategoriesProvider`, dapat diedit langsung di `StatistikScreen` lewat `_AgeCategoriesEditorSheet`) terpilah L/P sekaligus angka *Wajib KTP (≥ 17 tahun)*.
   - *Distribusi Kategori (`GROUP BY`)*: Rekap per Wilayah (`GROUP BY rw_efektif, rt_efektif`), Pendidikan, Pekerjaan, Status Perkawinan (lengkap 4 status), Agama, Golongan Darah, serta Tag (`JOIN warga_tags / kk_tags GROUP BY tag_id`).
   - *Tren Mutasi Bulanan*: `SELECT substr(tanggal_mutasi, 1, 7) AS bulan, jenis_mutasi, COUNT(*) FROM log_mutasi WHERE tanggal_mutasi LIKE ':tahun-%' GROUP BY bulan, jenis_mutasi`.
 - **1-Tap Drill-Down Mapper**: Setiap baris hasil statistik menghasilkan objek `WargaFilterSpec` yang ekuivalen sehingga ketika diketuk pengguna, daftar warga menampilkan baris yang jumlahnya **dijamin sama persis** dengan angka di grafik.
@@ -583,7 +586,7 @@ Karena database menyimpan PII sensitif (NIK, No. KK, Nama Ibu Kandung, Tanggal L
 
 1. **Lapisan 1 — Enkripsi Database Lokal (`SQLCipher AES-256`)**:
    - Saat aplikasi pertama kali dijalankan, `DatabaseKeyService` membangkitkan kunci acak kriptografis 32-byte (`256-bit`) dan menyimpannya di dalam **Android Keystore / iOS Keychain** melalui `FlutterSecureStorage` (`encryptedSharedPreferences: true`).
-   - Drift membuka koneksi `NativeDatabase.createInBackground` menggunakan `sqlcipher_flutter_libs` dan menyuntikkan `PRAGMA key = "x'...'"` di callback `setup`.
+   - Drift membuka koneksi `NativeDatabase.createInBackground` menggunakan native hook `sqlite3` SQLCipher (`hooks.user_defines.sqlite3.source: sqlcipher`) dan menyuntikkan `PRAGMA key = "x'...'"` di callback `setup`.
    - `AndroidManifest.xml` menetapkan `android:allowBackup="false"` dan `android:fullBackupContent="false"` agar kunci dan database tidak pernah bocor keluar perangkat tanpa sepengetahuan pengguna.
 2. **Lapisan 2 — Enkripsi File Backup Eksternal (`.anduk` AES-256-GCM)**:
    - Risiko kebocoran terbesar di lapangan adalah file backup yang dikirim via WhatsApp atau disimpan di Google Drive.
@@ -596,12 +599,12 @@ Menggantikan backup `.json` tunggal agar template surat `.docx` yang sudah diung
 Payload ZIP di dalam Anduk_Backup_2026-12-15.anduk
 ├── manifest.json          # Versi aplikasi, skema v2 (archive v4), waktu ekspor, jumlah record (termasuk PBB), SHA-256 checksum
 ├── data.json              # Seluruh isi kartu_keluarga, warga, log_mutasi, log_surat, tags, relasi tag, saved_filters, objek_pbb, & sppt_tahunan
-├── settings.json          # Profil wilayah, kop laporan, konfigurasi kategori usia, & toggle modul PBB
+├── settings.json          # Profil wilayah, kop laporan, kategori usia kustom (ageCategories), & toggle modul PBB (pbbModuleEnabled)
 └── templates/             # Seluruh file fisik .docx template surat milik pengguna
     ├── 1_surat_pengantar_rt.docx
     └── 2_pemberitahuan_meninggal.docx
 ```
-- **Kompatibilitas Mundur Restore `.anduk`**: Apabila pengguna merestore arsip `.anduk` buatan v1.0.0 yang belum memiliki key `objek_pbb` / `sppt_tahunan`, `AndukArchiveService` memperlakukan daftar PBB sebagai kosong (`[]`) tanpa error.
+- **Kompatibilitas Mundur Restore `.anduk`**: Apabila pengguna merestore arsip `.anduk` versi lama yang belum memiliki key `objek_pbb` / `sppt_tahunan` atau `ageCategories`, `AndukArchiveService` memperlakukan daftar PBB sebagai kosong (`[]`) dan mempertahankan default kategori usia tanpa error.
 - **Auto-Snapshot Safety Net**: Sebelum menjalankan *Hapus Massal* atau *Replace Backup*, `AndukArchiveService` otomatis membuat `auto_snapshot_latest.anduk` (terenkripsi dengan kunci Keystore perangkat) di direktori internal aplikasi sehingga pengguna memiliki tombol darurat *"Pulihkan Kondisi Sebelum Dihapus"*.
 
 ### 6.3 Isolasi Utilitas Sementara (`LegacyKDatabaseImporter`)
@@ -642,7 +645,7 @@ sequenceDiagram
         end
     end
 ```
-- **In-App Download & Native `FileProvider` Installer (`ApkInstallerService`)**: APK diunduh secara streaming di dalam aplikasi dengan progress bar live, diverifikasi integritasnya terhadap `SHA256SUMS.txt`, lalu diluncurkan langsung ke dialog *"Perbarui Anduk?"* milik Android via `MainActivity.kt` (`MethodChannel` + `FileProvider` + izin `REQUEST_INSTALL_PACKAGES` khusus distribusi mandiri GitHub). Tautan cadangan *"Unduh lewat browser"* tetap disediakan.
+- **Repo Resmi Terkunci & In-App Download (`GithubUpdateService` + `ApkInstallerService`)**: Konstanta `GithubUpdateService.officialRepo = 'inikumadayo/Anduk'` dikunci tanpa editor repo di Pengaturan pengguna. `android/app/src/main/AndroidManifest.xml` mendeklarasikan izin `INTERNET` dan `REQUEST_INSTALL_PACKAGES` serta `FileProvider` (`android/app/src/main/res/xml/file_paths.xml`). APK diunduh secara streaming melalui `UpdateReleaseSheet` dengan progress bar live, diverifikasi integritasnya terhadap `SHA256SUMS.txt` menggunakan `Sha256` dari `package:cryptography`, lalu diluncurkan langsung ke dialog *"Perbarui Anduk?"* milik Android lewat `MainActivity.kt` (`MethodChannel('com.kumadayo.anduk/app_installer')`). Tautan cadangan *"Unduh lewat browser"* tetap disediakan.
 
 ### 6.5 Pipeline CI/CD GitHub Actions, Split-ABI APK & Konsistensi Keystore
 Agar fitur `GithubUpdateService` dapat memperbarui aplikasi secara mulus tanpa ditolak Android (*Package Signature Conflict*):
@@ -662,10 +665,16 @@ y:\FlutterApp\anduk\
 ├── .github/
 │   └── workflows/
 │       └── release.yml                        # CI/CD: Test, Sign Keystore, Split-ABI APK & GitHub Release
+├── android/
+│   └── app/src/main/res/xml/
+│       └── file_paths.xml                     # Konfigurasi FileProvider untuk installer APK in-app
+├── assets/
+│   └── icon/
+│       └── app_icon.png                       # Ikon aplikasi resmi Sand & Warm Ink
 ├── docs/
-│   ├── DESIGN.md                              # Design System: Sand & Warm Ink (Spacious Editorial)
-│   ├── PRD.md                                 # Product Requirements Document v3.3
-│   └── SDD.md                                 # Software Design Document v3.3
+│   ├── DESIGN.md                              # Design System: Sand & Warm Ink (Spacious Editorial) v3.4
+│   ├── PRD.md                                 # Product Requirements Document v3.4
+│   └── SDD.md                                 # Software Design Document v3.4
 ├── lib/
 │   ├── main.dart                              # Entry point & ProviderScope
 │   ├── app.dart                               # MaterialApp.router, Tema M3, & AppLockOverlay
@@ -690,12 +699,13 @@ y:\FlutterApp\anduk\
 │   │   ├── router/
 │   │   │   └── app_router.dart                # GoRouter 4-tab shell + rute detail & /pbb
 │   │   ├── services/
-│   │   │   ├── anduk_archive_service.dart     # Backup/Restore .anduk (AES-256-GCM + ZIP, incl. PBB) & Snapshot
+│   │   │   ├── anduk_archive_service.dart     # Backup/Restore .anduk (AES-256-GCM + ZIP, PBB & ageCategories) & Snapshot
+│   │   │   ├── apk_installer_service.dart     # Bridge MethodChannel installer APK native Android (FileProvider)
 │   │   │   ├── app_lock_service.dart          # SHA-256 PIN (SecureStorage), biometrik, & privacy screen
 │   │   │   ├── database_key_service.dart      # Manajemen kunci SQLCipher 256-bit di Hardware Keystore
-│   │   │   ├── docx_template_service.dart     # Multi-template Word (.docx) scanner & generator
-│   │   │   ├── excel_service.dart             # Import/Export Warga & PBB + Template_Import_PBB.xlsx (Isolate)
-│   │   │   ├── github_update_service.dart     # Cek rilis terbaru GitHub API, SemVer, & ABI APK selector
+│   │   │   ├── docx_template_service.dart     # Multi-template Word (.docx) scanner (doc/header/footer) & {$nama_field}
+│   │   │   ├── excel_service.dart             # Import/Export Warga & PBB + Template Warga/PBB .xlsx (Isolate)
+│   │   │   ├── github_update_service.dart     # Cek rilis GitHub API (officialRepo), SemVer, streaming APK & SHA-256
 │   │   │   ├── legacy_kdatabase_importer.dart # [Utilitas Sementara] Importer JSON lama (Warga + surat_pajak)
 │   │   │   ├── pdf_report_service.dart        # Vector PDF Builder A4/F4 8 jenis laporan (Isolate)
 │   │   │   └── preferences_service.dart       # Profil wilayah, kop tanda tangan, kategori usia, & toggle PBB
@@ -705,9 +715,9 @@ y:\FlutterApp\anduk\
 │   │       ├── age_calculator.dart            # Hitung usia presisi & konversi batas tanggal SQL
 │   │       ├── data_normalizer.dart           # Normalisasi RT/RW ('001'), telepon WA, & sinonim Excel
 │   │       ├── nik_parser.dart                # Ekstraksi saran Tgl Lahir & Gender dari 16 digit NIK
-│   │       └── nop_formatter.dart             # Validasi 18 digit NOP & format XX.XX.XXX.XXX.XXX-XXXX.X
+│   │   │       └── nop_formatter.dart             # Validasi 18 digit NOP & format XX.XX.XXX.XXX.XXX-XXXX.X
 │   ├── shared/
-│   │   └── widgets/                           # CozySheetShell, CozyIconButton, GroupedCard, SingleLineBadge, PinPad
+│   │   └── widgets/                           # CozySheetBody, CozyDropdownField, CozyIconButton, GroupedCard, UpdateReleaseSheet, PinPad
 │   └── features/
 │       ├── beranda/                           # Tab 1: Hero Populasi, Kartu Progres PBB (opsional), & Akses Cepat
 │       ├── statistik/                         # Layar Statistik Demografi 7-Dimensi + 1-Tap Drill-Down
