@@ -43,6 +43,8 @@ enum ReportColumnKey {
   pekerjaan,
   agama,
   telepon,
+  namaAyah,
+  namaIbu,
 }
 
 /// Preset susunan kolom proporsional untuk cetak cepat.
@@ -147,6 +149,8 @@ class ReportOptions {
       ReportColumnKey.pekerjaan => 'Pekerjaan',
       ReportColumnKey.agama => 'Agama',
       ReportColumnKey.telepon => 'Telepon',
+      ReportColumnKey.namaAyah => 'Nama Ayah',
+      ReportColumnKey.namaIbu => 'Nama Ibu',
     };
   }
 
@@ -160,6 +164,8 @@ class ReportOptions {
       ReportColumnKey.pekerjaan => 1.7,
       ReportColumnKey.pendidikan => 1.6,
       ReportColumnKey.telepon => 1.6,
+      ReportColumnKey.namaAyah => 1.8,
+      ReportColumnKey.namaIbu => 1.8,
       ReportColumnKey.hubungan => 1.4,
       ReportColumnKey.kawin => 1.3,
       ReportColumnKey.rtRw => 1.1,

@@ -110,13 +110,20 @@ void main() {
     );
     expect(utf8.decode(pdfA4.sublist(0, 5)), '%PDF-');
 
+    expect(ReportOptions.columnLabel(ReportColumnKey.namaAyah), 'Nama Ayah');
+    expect(ReportOptions.columnLabel(ReportColumnKey.namaIbu), 'Nama Ibu');
+
     final pdfF4 = await PdfReportService.buildDaftarWargaReport(
       rows: const [sample],
       profil: profil,
       options: const ReportOptions(
         paperSize: ReportPaperSize.f4,
         orientation: ReportOrientation.landscape,
-        columns: ReportOptions.bukuIndukColumns,
+        columns: [
+          ...ReportOptions.bukuIndukColumns,
+          ReportColumnKey.namaAyah,
+          ReportColumnKey.namaIbu,
+        ],
       ),
     );
     expect(utf8.decode(pdfF4.sublist(0, 5)), '%PDF-');

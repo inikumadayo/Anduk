@@ -310,6 +310,8 @@ class PdfReportService {
       ReportColumnKey.pekerjaan => w.pekerjaan,
       ReportColumnKey.agama => w.agama,
       ReportColumnKey.telepon => w.noTelepon.isEmpty ? '-' : w.noTelepon,
+      ReportColumnKey.namaAyah => w.namaAyah.isEmpty ? '-' : w.namaAyah,
+      ReportColumnKey.namaIbu => w.namaIbu.isEmpty ? '-' : w.namaIbu,
     };
   }
 
