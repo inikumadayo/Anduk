@@ -37,13 +37,33 @@ final wargaFilterSpecProvider =
   WargaFilterNotifier.new,
 );
 
+/// Batas baris yang dimuat pada daftar warga (reset otomatis ke 300 saat filter/search/sort berubah).
+class WargaListLimitNotifier extends Notifier<int> {
+  static const int pageSize = 300;
+
+  @override
+  int build() {
+    ref.watch(wargaFilterSpecProvider);
+    return pageSize;
+  }
+
+  void loadMore({int step = pageSize}) {
+    state = state + step;
+  }
+}
+
+final wargaListLimitProvider = NotifierProvider<WargaListLimitNotifier, int>(
+  WargaListLimitNotifier.new,
+);
+
 /// Stream daftar warga ringan berdasarkan `WargaFilterSpec` aktif.
 final wargaListProvider = StreamProvider<List<WargaListItemDto>>((ref) {
   final spec = ref.watch(wargaFilterSpecProvider);
   final ageCategories = ref.watch(ageCategoriesProvider);
+  final limit = ref.watch(wargaListLimitProvider);
   return ref
       .watch(wargaDaoProvider)
-      .watchFilteredWarga(spec, ageCategories: ageCategories);
+      .watchFilteredWarga(spec, limit: limit, ageCategories: ageCategories);
 });
 
 /// Stream jumlah total hasil warga sesuai filter aktif.

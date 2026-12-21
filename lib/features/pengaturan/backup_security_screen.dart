@@ -169,6 +169,7 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
         prefs: ref.read(preferencesServiceProvider),
         password: password,
       );
+      await ref.read(lastBackupAtProvider.notifier).markBackedUpNow();
 
       final tempDir = await getTemporaryDirectory();
       final dateStr = DataNormalizer.toIsoDate(DateTime.now());
@@ -332,6 +333,18 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
   Widget build(BuildContext context) {
     final c = context.cozy;
     final lockSvc = ref.watch(appLockServiceProvider);
+    final lastBackup = ref.watch(lastBackupAtProvider);
+    final backupDays =
+        lastBackup != null ? DateTime.now().difference(lastBackup).inDays : null;
+    final backupBadge = lastBackup == null
+        ? 'Belum'
+        : (backupDays! <= 0 ? 'Hari ini' : '$backupDays hr lalu');
+    final backupTone = (lastBackup != null && backupDays! <= 30)
+        ? BadgeTone.success
+        : BadgeTone.warning;
+    final backupSubtitle = lastBackup == null
+        ? 'Database, PBB, Pengaturan & Template .docx (AES-256-GCM)'
+        : 'Terakhir: ${DataNormalizer.formatDateId(DataNormalizer.toIsoDate(lastBackup))} · AES-256-GCM';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Keamanan & Backup Data')),
@@ -398,8 +411,9 @@ class _BackupSecurityScreenState extends ConsumerState<BackupSecurityScreen> {
                 iconBg: c.accentSoft,
                 iconColor: c.accent,
                 title: 'Ekspor Backup (.anduk)',
-                subtitle:
-                    'Database, PBB, Pengaturan & Template .docx (AES-256-GCM)',
+                subtitle: backupSubtitle,
+                badgeText: backupBadge,
+                badgeTone: backupTone,
                 onTap: _busy ? null : _exportAndukBackup,
               ),
               CozyActionTile(

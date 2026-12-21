@@ -30,6 +30,15 @@ class BerandaScreen extends ConsumerWidget {
     final pbbSummary = pbbEnabled
         ? (ref.watch(pbbSummaryProvider).value ?? PbbSummaryDto.empty(pbbYear))
         : null;
+    final lastBackupAt = ref.watch(lastBackupAtProvider);
+    final backupDays = lastBackupAt != null
+        ? DateTime.now().difference(lastBackupAt).inDays
+        : null;
+    final needsBackupReminder = summary.totalScope > 0 &&
+        (lastBackupAt == null || backupDays! >= 30);
+    final hasAuditItems = summary.kkTanpaKepalaCount > 0 ||
+        summary.batasLaporLewatCount > 0 ||
+        needsBackupReminder;
 
     return Scaffold(
       body: SafeArea(
@@ -91,27 +100,58 @@ class BerandaScreen extends ConsumerWidget {
               },
             ),
 
-            // Kartu Audit Data (muncul kondisional hanya jika ada KK aktif tanpa Kepala Keluarga)
-            if (summary.kkTanpaKepalaCount > 0) ...[
+            // Kartu Audit & Pengingat (1 kartu tenang menggabungkan seluruh pengingat aktif)
+            if (hasAuditItems) ...[
               const SizedBox(height: 16),
               CozyGroupedCard(
                 backgroundColor: c.warningSoft,
                 borderColor: c.warning.withValues(alpha: 0.3),
                 children: [
-                  CozyActionTile(
-                    icon: Icons.warning_amber_rounded,
-                    iconBg: c.warning.withValues(alpha: 0.16),
-                    iconColor: c.warning,
-                    title: '${summary.kkTanpaKepalaCount} KK tanpa Kepala Keluarga',
-                    subtitle: 'Ketuk untuk meninjau & menunjuk kepala keluarga',
-                    onTap: () {
-                      ref
-                          .read(kkOnlyWithoutHeadProvider.notifier)
-                          .setOnlyWithoutHead(true);
-                      ref.read(keluargaTabModeProvider.notifier).setMode(0);
-                      context.go('/keluarga');
-                    },
-                  ),
+                  if (summary.kkTanpaKepalaCount > 0)
+                    CozyActionTile(
+                      icon: Icons.warning_amber_rounded,
+                      iconBg: c.warning.withValues(alpha: 0.16),
+                      iconColor: c.warning,
+                      title:
+                          '${summary.kkTanpaKepalaCount} KK tanpa Kepala Keluarga',
+                      subtitle: 'Ketuk untuk meninjau & menunjuk kepala keluarga',
+                      onTap: () {
+                        ref
+                            .read(kkOnlyWithoutHeadProvider.notifier)
+                            .setOnlyWithoutHead(true);
+                        ref.read(keluargaTabModeProvider.notifier).setMode(0);
+                        context.go('/keluarga');
+                      },
+                    ),
+                  if (summary.batasLaporLewatCount > 0)
+                    CozyActionTile(
+                      icon: Icons.event_busy_outlined,
+                      iconBg: c.warning.withValues(alpha: 0.16),
+                      iconColor: c.warning,
+                      title:
+                          '${summary.batasLaporLewatCount} pendatang melewati batas lapor',
+                      subtitle: 'Ketuk untuk memeriksa warga kos & kontrak',
+                      onTap: () {
+                        ref.read(wargaFilterSpecProvider.notifier).applySpec(
+                              const WargaFilterSpec(
+                                klasifikasi: WargaPresetFilter.pendatang,
+                              ),
+                            );
+                        context.go('/warga');
+                      },
+                    ),
+                  if (needsBackupReminder)
+                    CozyActionTile(
+                      icon: Icons.cloud_upload_outlined,
+                      iconBg: c.warning.withValues(alpha: 0.16),
+                      iconColor: c.warning,
+                      title: lastBackupAt == null
+                          ? 'Belum pernah membuat backup .anduk'
+                          : 'Backup terakhir $backupDays hari lalu',
+                      subtitle:
+                          'Ketuk untuk menyimpan salinan terenkripsi data warga',
+                      onTap: () => context.push('/pengaturan/keamanan'),
+                    ),
                 ],
               ),
             ],

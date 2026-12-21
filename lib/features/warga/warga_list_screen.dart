@@ -510,22 +510,58 @@ class _WargaListScreenState extends ConsumerState<WargaListScreen> {
                   );
                 }
 
-                return SliverPadding(
-                  padding: const EdgeInsets.only(bottom: 28),
-                  sliver: SliverFixedExtentList(
-                    itemExtent: 72.0,
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final item = items[index];
-                        return _WargaListRow(
-                          item: item,
-                          showBottomDivider: index < items.length - 1,
-                          onTap: () => context.push('/warga/${item.id}'),
-                        );
-                      },
-                      childCount: items.length,
+                final totalCount = countAsync.value ?? items.length;
+                final remaining = totalCount - items.length;
+
+                return SliverMainAxisGroup(
+                  slivers: [
+                    SliverFixedExtentList(
+                      itemExtent: 72.0,
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final item = items[index];
+                          return _WargaListRow(
+                            item: item,
+                            showBottomDivider: index < items.length - 1,
+                            onTap: () => context.push('/warga/${item.id}'),
+                          );
+                        },
+                        childCount: items.length,
+                      ),
                     ),
-                  ),
+                    SliverToBoxAdapter(
+                      child: remaining > 0
+                          ? Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Menampilkan ${items.length} dari $totalCount warga',
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      ref
+                                          .read(wargaListLimitProvider.notifier)
+                                          .loadMore();
+                                    },
+                                    icon: const Icon(
+                                      Icons.expand_more_rounded,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      'Muat ${remaining.clamp(1, 300)} Berikutnya',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const SizedBox(height: 28),
+                    ),
+                  ],
                 );
               },
               loading: () => const SliverFillRemaining(

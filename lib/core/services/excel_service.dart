@@ -39,6 +39,14 @@ class ParsedExcelWargaRow {
     required this.statusKtp,
     required this.statusDomisili,
     required this.jenisHunian,
+    this.hasGolonganDarah = true,
+    this.hasAgama = true,
+    this.hasStatusPerkawinan = true,
+    this.hasHubunganKeluarga = true,
+    this.hasKewarganegaraan = true,
+    this.hasStatusKtp = true,
+    this.hasStatusDomisili = true,
+    this.hasJenisHunian = true,
   });
 
   final int rowNumber;
@@ -64,6 +72,14 @@ class ParsedExcelWargaRow {
   final String statusKtp;
   final String statusDomisili;
   final String jenisHunian;
+  final bool hasGolonganDarah;
+  final bool hasAgama;
+  final bool hasStatusPerkawinan;
+  final bool hasHubunganKeluarga;
+  final bool hasKewarganegaraan;
+  final bool hasStatusKtp;
+  final bool hasStatusDomisili;
+  final bool hasJenisHunian;
 }
 
 class ExcelImportPreview {
@@ -465,15 +481,20 @@ class ExcelService {
         final rawKk = DataNormalizer.cleanDigits16(readAt(iKk));
         final noKk = rawKk.length == 16 ? rawKk : null;
 
-        final rawKtp = readAt(iKtp).toLowerCase();
+        final rawGoldar = readAt(iGoldar).trim();
+        final rawAgama = readAt(iAgama).trim();
+        final rawKawin = readAt(iKawin).trim();
+        final rawHub = readAt(iHub).trim();
+        final rawWn = readAt(iWn).trim();
+        final rawKtp = readAt(iKtp).trim().toLowerCase();
         final statusKtp =
             rawKtp.contains('luar') ? StatusKtp.luar : StatusKtp.setempat;
-        final rawDom = readAt(iDom).toLowerCase();
+        final rawDom = readAt(iDom).trim().toLowerCase();
         final statusDom =
             (rawDom.contains('non') || rawDom.contains('rantau'))
                 ? StatusDomisili.nonDomisili
                 : StatusDomisili.domisili;
-        final rawHunian = readAt(iHunian).toLowerCase();
+        final rawHunian = readAt(iHunian).trim().toLowerCase();
         final jenisHunian = rawHunian.contains('kos')
             ? JenisHunian.kos
             : rawHunian.contains('kontrak')
@@ -492,17 +513,18 @@ class ExcelService {
             tempatLahir: DataNormalizer.toTitleCase(readAt(iTmpLahir)),
             tanggalLahir: tglIso,
             golonganDarah:
-                readAt(iGoldar).isEmpty ? 'Tidak Tahu' : readAt(iGoldar).toUpperCase(),
-            agama: readAt(iAgama).isEmpty ? 'Islam' : DataNormalizer.toTitleCase(readAt(iAgama)),
+                rawGoldar.isEmpty ? 'Tidak Tahu' : rawGoldar.toUpperCase(),
+            agama: rawAgama.isEmpty
+                ? 'Islam'
+                : DataNormalizer.toTitleCase(rawAgama),
             statusPerkawinan:
-                DataNormalizer.normalizeStatusPerkawinan(readAt(iKawin)),
-            hubunganKeluarga: readAt(iHub).isEmpty
+                DataNormalizer.normalizeStatusPerkawinan(rawKawin),
+            hubunganKeluarga: rawHub.isEmpty
                 ? 'Lainnya'
-                : DataNormalizer.toTitleCase(readAt(iHub)),
+                : DataNormalizer.toTitleCase(rawHub),
             pendidikan: DataNormalizer.normalizePendidikan(readAt(iPend)),
             pekerjaan: DataNormalizer.toTitleCase(readAt(iKerja)),
-            kewarganegaraan:
-                readAt(iWn).toUpperCase() == 'WNA' ? 'WNA' : 'WNI',
+            kewarganegaraan: rawWn.toUpperCase() == 'WNA' ? 'WNA' : 'WNI',
             noTelepon: readAt(iTelp),
             namaAyah: DataNormalizer.toTitleCase(readAt(iAyah)),
             namaIbu: DataNormalizer.toTitleCase(readAt(iIbu)),
@@ -512,6 +534,14 @@ class ExcelService {
             statusKtp: statusKtp,
             statusDomisili: statusDom,
             jenisHunian: jenisHunian,
+            hasGolonganDarah: rawGoldar.isNotEmpty,
+            hasAgama: rawAgama.isNotEmpty,
+            hasStatusPerkawinan: rawKawin.isNotEmpty,
+            hasHubunganKeluarga: rawHub.isNotEmpty,
+            hasKewarganegaraan: rawWn.isNotEmpty,
+            hasStatusKtp: rawKtp.isNotEmpty,
+            hasStatusDomisili: rawDom.isNotEmpty,
+            hasJenisHunian: rawHunian.isNotEmpty,
           ),
         );
       }
@@ -587,11 +617,12 @@ class ExcelService {
               );
           inserted++;
         } else {
+          final effectiveNoKk = r.noKk ?? existingWarga.noKk;
           await (db.update(db.wargaTable)
                 ..where((t) => t.id.equals(existingWarga.id)))
               .write(
             WargaTableCompanion(
-              noKk: Value(r.noKk ?? existingWarga.noKk),
+              noKk: Value(effectiveNoKk),
               nama: Value(r.nama),
               jenisKelamin: Value(r.jenisKelamin),
               tempatLahir: Value(
@@ -600,6 +631,16 @@ class ExcelService {
                     : existingWarga.tempatLahir,
               ),
               tanggalLahir: Value(r.tanggalLahir),
+              golonganDarah: r.hasGolonganDarah
+                  ? Value(r.golonganDarah)
+                  : const Value.absent(),
+              agama: r.hasAgama ? Value(r.agama) : const Value.absent(),
+              statusPerkawinan: r.hasStatusPerkawinan
+                  ? Value(r.statusPerkawinan)
+                  : const Value.absent(),
+              hubunganKeluarga: r.hasHubunganKeluarga
+                  ? Value(r.hubunganKeluarga)
+                  : const Value.absent(),
               pendidikan: Value(
                 r.pendidikan.isNotEmpty
                     ? r.pendidikan
@@ -608,9 +649,35 @@ class ExcelService {
               pekerjaan: Value(
                 r.pekerjaan.isNotEmpty ? r.pekerjaan : existingWarga.pekerjaan,
               ),
+              kewarganegaraan: r.hasKewarganegaraan
+                  ? Value(r.kewarganegaraan)
+                  : const Value.absent(),
               noTelepon: Value(
                 r.noTelepon.isNotEmpty ? r.noTelepon : existingWarga.noTelepon,
               ),
+              namaAyah: r.namaAyah.isNotEmpty
+                  ? Value(r.namaAyah)
+                  : const Value.absent(),
+              namaIbu: r.namaIbu.isNotEmpty
+                  ? Value(r.namaIbu)
+                  : const Value.absent(),
+              statusKtp:
+                  r.hasStatusKtp ? Value(r.statusKtp) : const Value.absent(),
+              statusDomisili: r.hasStatusDomisili
+                  ? Value(r.statusDomisili)
+                  : const Value.absent(),
+              jenisHunian: r.hasJenisHunian
+                  ? Value(r.jenisHunian)
+                  : const Value.absent(),
+              domisiliAlamat: effectiveNoKk == null && r.alamat.isNotEmpty
+                  ? Value(r.alamat)
+                  : const Value.absent(),
+              domisiliRt: effectiveNoKk == null && r.rt.isNotEmpty
+                  ? Value(r.rt)
+                  : const Value.absent(),
+              domisiliRw: effectiveNoKk == null && r.rw.isNotEmpty
+                  ? Value(r.rw)
+                  : const Value.absent(),
               updatedAt: Value(DateTime.now().toIso8601String()),
             ),
           );

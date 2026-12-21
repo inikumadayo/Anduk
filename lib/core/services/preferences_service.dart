@@ -112,6 +112,7 @@ class PreferencesService {
   static const _kSkippedUpdateVersion = 'anduk_skipped_update_version_v1';
   static const _kPbbModuleEnabled = 'anduk_pbb_module_enabled_v1';
   static const _kPbbActiveYear = 'anduk_pbb_active_year_v1';
+  static const _kLastBackupAt = 'anduk_last_backup_at_v1';
 
   ProfilWilayah loadProfilWilayah() {
     final raw = _prefs.getString(_kProfilWilayah);
@@ -251,5 +252,15 @@ class PreferencesService {
 
   Future<void> savePbbActiveYear(int year) async {
     await _prefs.setInt(_kPbbActiveYear, year);
+  }
+
+  /// Waktu ekspor backup terenkripsi `.anduk` terakhir.
+  DateTime? loadLastBackupAt() {
+    final ms = _prefs.getInt(_kLastBackupAt);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> saveLastBackupAt(DateTime dt) async {
+    await _prefs.setInt(_kLastBackupAt, dt.millisecondsSinceEpoch);
   }
 }

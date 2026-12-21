@@ -34,6 +34,21 @@ class ReportCenterScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
+  static const List<String> _bulanNames = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
   late ReportType _type;
   ReportOptions _options = const ReportOptions();
   ReportColumnPreset _columnPreset = ReportColumnPreset.ringkas;
@@ -42,7 +57,13 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
     text: 'Ketua RT / Pengurus Wilayah',
   );
   final _signerNameCtrl = TextEditingController();
+  int _mutasiYear = DateTime.now().year;
+  int _mutasiMonth = 0; // 0 = Semua Bulan (1 Tahun Penuh)
   bool _busy = false;
+
+  String get _mutasiPeriodLabel => _mutasiMonth == 0
+      ? 'Tahun $_mutasiYear'
+      : '${_bulanNames[_mutasiMonth - 1]} $_mutasiYear';
 
   @override
   void initState() {
@@ -109,14 +130,16 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
           options: opts,
         );
       case ReportType.bukuMutasi:
-        final year = DateTime.now().year;
         final items = await ref
             .read(mutasiDaoProvider)
-            .watchBukuMutasi(year: year)
+            .watchBukuMutasi(
+              year: _mutasiYear,
+              month: _mutasiMonth == 0 ? null : _mutasiMonth,
+            )
             .first;
         return PdfReportService.buildBukuMutasiReport(
           items: items,
-          periodLabel: 'Tahun $year',
+          periodLabel: _mutasiPeriodLabel,
           profil: profil,
           options: opts,
         );
@@ -205,16 +228,21 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
       final dateStr = DataNormalizer.toIsoDate(DateTime.now());
 
       if (_type == ReportType.bukuMutasi) {
-        final year = DateTime.now().year;
         final items = await ref
             .read(mutasiDaoProvider)
-            .watchBukuMutasi(year: year)
+            .watchBukuMutasi(
+              year: _mutasiYear,
+              month: _mutasiMonth == 0 ? null : _mutasiMonth,
+            )
             .first;
         bytes = await ExcelService.exportMutasiBytes(
           items: items,
           maskSensitiveIds: mask,
         );
-        filename = 'Anduk_Mutasi_${year}_$dateStr.xlsx';
+        final periodTag = _mutasiMonth == 0
+            ? '$_mutasiYear'
+            : '${_mutasiYear}_${_mutasiMonth.toString().padLeft(2, '0')}';
+        filename = 'Anduk_Mutasi_${periodTag}_$dateStr.xlsx';
       } else if (_type == ReportType.registerSurat) {
         final logs = await ref.read(suratDaoProvider).getLogSuratOnce();
         bytes = await ExcelService.exportSuratBytes(
@@ -332,6 +360,60 @@ class _ReportCenterScreenState extends ConsumerState<ReportCenterScreen> {
               ),
             ],
           ),
+
+          if (_type == ReportType.bukuMutasi) ...[
+            const SizedBox(height: 24),
+            const CozySectionHeader(title: 'PERIODE BUKU MUTASI'),
+            CozyGroupedCard(
+              padding: const EdgeInsets.all(16),
+              showDividers: false,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: CozyDropdownField<int>(
+                        label: 'Bulan',
+                        sheetSubtitle: 'Pilih satu bulan atau 1 tahun penuh',
+                        value: _mutasiMonth,
+                        options: [
+                          const CozyDropdownOption(
+                            value: 0,
+                            label: 'Semua Bulan (1 Tahun)',
+                          ),
+                          for (var m = 1; m <= 12; m++)
+                            CozyDropdownOption(
+                              value: m,
+                              label: _bulanNames[m - 1],
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _mutasiMonth = v);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: CozyDropdownField<int>(
+                        label: 'Tahun',
+                        value: _mutasiYear,
+                        options: [
+                          for (var y = DateTime.now().year + 1;
+                              y >= DateTime.now().year - 4;
+                              y--)
+                            CozyDropdownOption(value: y, label: '$y'),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _mutasiYear = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
 
           const SizedBox(height: 24),
           const CozySectionHeader(title: 'KERTAS, ORIENTASI & PRIVASI'),

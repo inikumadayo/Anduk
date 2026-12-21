@@ -198,6 +198,89 @@ void main() {
     expect(res.inserted, 1);
     final saved = await db.wargaDao.findByNik('3201151708950001');
     expect(saved?.nama, 'Budi Santoso');
+
+    // 3. Re-import update penuh (memperbarui ayah/ibu/agama/kawin/SHDK/goldar/hunian)
+    const updatedSample = ReportWargaItem(
+      nik: '3201151708950001',
+      noKk: '3201150101000001',
+      nama: 'Budi Santoso',
+      jenisKelamin: 'Laki-laki',
+      tempatLahir: 'Bandung',
+      tanggalLahir: '1995-08-17',
+      golonganDarah: 'AB',
+      agama: 'Kristen',
+      statusPerkawinan: 'Cerai Tercatat',
+      hubunganKeluarga: 'Famili Lain',
+      pendidikan: 'S1',
+      pekerjaan: 'Guru',
+      kewarganegaraan: 'WNI',
+      noTelepon: '081234567890',
+      namaAyah: 'Slamet Baru',
+      namaIbu: 'Siti Baru',
+      statusKtp: StatusKtp.setempat,
+      statusDomisili: StatusDomisili.domisili,
+      jenisHunian: JenisHunian.kontrak,
+      statusAktif: StatusAktif.aktif,
+      alamatEfektif: 'Jl. Melati No. 12',
+      rtEfektif: '002',
+      rwEfektif: '005',
+      kelurahanEfektif: 'Sukamaju',
+      kecamatanEfektif: '',
+      kabupatenEfektif: '',
+      provinsiEfektif: '',
+      alamatLuar: '',
+      penanggungJawab: '',
+    );
+    final updatedBytes = await ExcelService.exportWargaBytes(
+      rows: const [updatedSample],
+      maskSensitiveIds: false,
+    );
+    final updatedPreview = await ExcelService.parseExcelWargaBytes(updatedBytes);
+    final updRes = await ExcelService.commitImportToDatabase(
+      db: db,
+      rows: updatedPreview.validRows,
+    );
+    expect(updRes.updated, 1);
+    final afterFull = await db.wargaDao.findByNik('3201151708950001');
+    expect(afterFull?.namaAyah, 'Slamet Baru');
+    expect(afterFull?.namaIbu, 'Siti Baru');
+    expect(afterFull?.agama, 'Kristen');
+    expect(afterFull?.statusPerkawinan, 'Cerai Tercatat');
+    expect(afterFull?.hubunganKeluarga, 'Famili Lain');
+    expect(afterFull?.golonganDarah, 'AB');
+    expect(afterFull?.jenisHunian, JenisHunian.kontrak);
+
+    // 4. Re-import dengan sel kosong tidak boleh menimpa nilai lama
+    final partialExcel = Excel.createExcel();
+    final pDef = partialExcel.getDefaultSheet() ?? 'Sheet1';
+    final pSheet = partialExcel[pDef];
+    pSheet.appendRow([
+      TextCellValue('NIK'),
+      TextCellValue('Nama Lengkap'),
+      TextCellValue('Agama'),
+      TextCellValue('Nama Ayah'),
+      TextCellValue('Nama Ibu'),
+      TextCellValue('Jenis Hunian'),
+    ]);
+    pSheet.appendRow([
+      TextCellValue('3201151708950001'),
+      TextCellValue('Budi Santoso'),
+      TextCellValue(''),
+      TextCellValue(''),
+      TextCellValue(''),
+      TextCellValue(''),
+    ]);
+    final partialBytes = Uint8List.fromList(partialExcel.save() ?? const []);
+    final partialPreview = await ExcelService.parseExcelWargaBytes(partialBytes);
+    await ExcelService.commitImportToDatabase(
+      db: db,
+      rows: partialPreview.validRows,
+    );
+    final afterPartial = await db.wargaDao.findByNik('3201151708950001');
+    expect(afterPartial?.agama, 'Kristen');
+    expect(afterPartial?.namaAyah, 'Slamet Baru');
+    expect(afterPartial?.namaIbu, 'Siti Baru');
+    expect(afterPartial?.jenisHunian, JenisHunian.kontrak);
   });
 
   test('DocxTemplateService menggabungkan split runs & SuratDao Auto-Nomor', () async {
@@ -445,6 +528,12 @@ void main() {
     expect(prefs.loadAgeCategories(), customAgeCats);
     final restored = await db.wargaDao.findByNik('3201151005800099');
     expect(restored?.nama, 'Surya Pratama');
+
+    // Simpan & baca timestamp backup terakhir
+    expect(prefs.loadLastBackupAt(), isNull);
+    final ts = DateTime(2026, 12, 21, 10, 30);
+    await prefs.saveLastBackupAt(ts);
+    expect(prefs.loadLastBackupAt(), ts);
   });
 
   test('LegacyKDatabaseImporter mengonversi JSON lama & mengabaikan data PBB', () async {

@@ -5,6 +5,7 @@ import '../../models/report_models.dart';
 import '../../models/warga_filter_spec.dart';
 import '../../services/preferences_service.dart';
 import '../../utils/age_calculator.dart';
+import '../../utils/data_normalizer.dart';
 import '../app_database.dart';
 import '../tables.dart';
 
@@ -140,6 +141,7 @@ class BerandaSummaryDto {
     required this.mutasiMasukBulanIni,
     required this.mutasiKeluarBulanIni,
     required this.kkTanpaKepalaCount,
+    this.batasLaporLewatCount = 0,
   });
 
   final int totalScope;
@@ -154,6 +156,7 @@ class BerandaSummaryDto {
   final int mutasiMasukBulanIni;
   final int mutasiKeluarBulanIni;
   final int kkTanpaKepalaCount;
+  final int batasLaporLewatCount;
 
   int get totalKkAktif => totalKkTetap + totalKkPendatang;
   int get totalMutasiBulanIni => mutasiMasukBulanIni + mutasiKeluarBulanIni;
@@ -731,6 +734,7 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
     final ref = now ?? DateTime.now();
     final monthPrefix =
         '${ref.year.toString().padLeft(4, '0')}-${ref.month.toString().padLeft(2, '0')}%';
+    final todayIso = DataNormalizer.toIsoDate(ref);
 
     final scopeCond = scope == PopulationScope.domisili
         ? "status_aktif = 'aktif' AND status_domisili = 'domisili'"
@@ -774,7 +778,8 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
             GROUP BY w3.no_kk
             HAVING SUM(CASE WHEN w3.hubungan_keluarga = 'Kepala Keluarga' THEN 1 ELSE 0 END) = 0
           )
-        ) AS kk_tanpa_kepala_count
+        ) AS kk_tanpa_kepala_count,
+        COALESCE(SUM(CASE WHEN status_aktif = 'aktif' AND batas_lapor IS NOT NULL AND batas_lapor != '' AND batas_lapor < ? THEN 1 ELSE 0 END), 0) AS batas_lapor_lewat_count
       FROM warga
     ''';
 
@@ -783,6 +788,7 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
       variables: [
         Variable.withString(monthPrefix),
         Variable.withString(monthPrefix),
+        Variable.withString(todayIso),
       ],
       readsFrom: {wargaTable, kartuKeluargaTable, logMutasiTable},
     ).watchSingle().map((r) {
@@ -799,6 +805,7 @@ class WargaDao extends DatabaseAccessor<AppDatabase> with _$WargaDaoMixin {
         mutasiMasukBulanIni: r.read<int>('mutasi_masuk_bulan_ini'),
         mutasiKeluarBulanIni: r.read<int>('mutasi_keluar_bulan_ini'),
         kkTanpaKepalaCount: r.read<int>('kk_tanpa_kepala_count'),
+        batasLaporLewatCount: r.read<int>('batas_lapor_lewat_count'),
       );
     });
   }

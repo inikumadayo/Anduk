@@ -190,6 +190,25 @@ final ageCategoriesProvider =
   AgeCategoriesNotifier.new,
 );
 
+/// Waktu ekspor backup `.anduk` terakhir untuk indikator & pengingat 30 hari.
+class LastBackupAtNotifier extends Notifier<DateTime?> {
+  @override
+  DateTime? build() {
+    return ref.watch(preferencesServiceProvider).loadLastBackupAt();
+  }
+
+  Future<void> markBackedUpNow() async {
+    final now = DateTime.now();
+    state = now;
+    await ref.read(preferencesServiceProvider).saveLastBackupAt(now);
+  }
+}
+
+final lastBackupAtProvider =
+    NotifierProvider<LastBackupAtNotifier, DateTime?>(
+  LastBackupAtNotifier.new,
+);
+
 // --- Provider Modul Opsional Distribusi SPPT PBB ---
 
 class PbbModuleEnabledNotifier extends Notifier<bool> {

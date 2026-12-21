@@ -72,6 +72,7 @@ void main() {
         domisiliAlamat: const Value('Kos Melati Kamar 3'),
         domisiliRt: const Value('002'),
         domisiliRw: const Value('005'),
+        batasLapor: const Value('2026-12-01'),
       ),
       initialMutasiJenis: JenisMutasi.masuk,
       initialMutasiTanggal: '2026-12-05',
@@ -90,6 +91,7 @@ void main() {
     expect(domSummary.totalPendatangAktif, 1);
     expect(domSummary.totalRantauAktif, 1);
     expect(domSummary.mutasiMasukBulanIni, 1);
+    expect(domSummary.batasLaporLewatCount, 1);
 
     final ktpSummary = await db.wargaDao
         .watchBerandaSummary(
